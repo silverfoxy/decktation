@@ -12,7 +12,7 @@ const text = node => typeof node === 'string' || typeof node === 'number' ? Stri
   : Array.isArray(node) ? node.map(text).join('') : node ? text(node.props?.children ?? node.children) : '';
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return {promise, resolve}; };
 
-async function mount(rpc) {
+async function mount(rpc, enabled = true) {
   let now = 100000;
   let id = 0;
   const intervals = new Map();
@@ -50,7 +50,7 @@ async function mount(rpc) {
     }};
   vm.runInNewContext(output, context);
   let renderer;
-  await act(async () => { renderer = create(React.createElement(context.exports.DecktationPanel, {logic: {enabled: false, recording: false}})); });
+  await act(async () => { renderer = create(React.createElement(context.exports.DecktationPanel, {logic: {enabled, recording: false}})); });
   const button = label => renderer.root.findAllByType('ButtonItem').find(node => text(node).includes(label));
   const click = async label => { const node = button(label); assert.ok(node, `missing button: ${label}`); assert.ok(!node.props.disabled); await act(async () => { await node.props.onClick(); }); };
   if (button('Advanced settings')) { await click('Advanced settings'); await click('Diagnostics'); }
@@ -67,6 +67,18 @@ const state = (value, revision, extra = {}) => ({success: true, session: 'one', 
   metadata: {os_id: 'steamos'}, report: null, ...extra});
 const idle = {success: true, session: null, revision: 0, state: 'idle', remaining_ms: 0,
   event_count: 0, device_count: 0, metadata: {}, report: null};
+
+test('disabled Decktation shows the keyboard helper is off and prevents starting input capture', async () => {
+  const h = await mount({resume_controller_debug: async () => idle,
+    get_status: async () => ({success: true, service_ready: true, input_ready: false})}, false);
+  try {
+    const copy = text(h.renderer.toJSON());
+    assert.match(copy, /Keyboard helper: Off/);
+    assert.match(copy, /Decktation is off/);
+    assert.ok(!copy.includes('Keyboard helper unavailable'));
+    assert.equal(h.button('Start 30-second capture').props.disabled, true);
+  } finally {await h.dispose();}
+});
 
 test('per-report Send is above the log preview and submission displays its event ID without claiming delivery', async () => {
   const uploads = [];

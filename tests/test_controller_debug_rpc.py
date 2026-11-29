@@ -22,6 +22,7 @@ def backend(monkeypatch, tmp_path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     monkeypatch.setattr(module, 'CONFIG_DIR', str(tmp_path))
+    module.Plugin.controller_enabled = True
     module.Plugin.listener_process = MagicMock()
     module.Plugin.listener_process.poll.return_value = None
     return module

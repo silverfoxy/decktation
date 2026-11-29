@@ -5418,7 +5418,7 @@
         const statusMessage = statusError ? t("Backend unavailable: {error}", { error: statusError })
             : rpcError ? rpcError
                 : !serviceReady ? t("Connecting to Decktation...")
-                    : !inputReady ? t("Keyboard helper unavailable. Reload or reinstall Decktation.")
+                    : enabled && !inputReady && !isToggling ? t("Keyboard helper unavailable. Reload or reinstall Decktation.")
                         : recording ? t("Recording...")
                             : modelCancelling ? t("Cancelling model download...")
                                 : modelStage === "downloading" ? t("Downloading transcription model...")
@@ -5427,7 +5427,7 @@
                                             : !modelReady ? t("Model not ready")
                                                 : !controllerReady ? t(controllerStatus === "Waiting for input" ? "Waiting for input" : "Controller unavailable")
                                                     : t("Ready");
-        const statusProblem = !!(statusError || rpcError || (serviceReady && !inputReady) || (enabled && serviceReady && !controllerReady));
+        const statusProblem = !!(statusError || rpcError || (enabled && serviceReady && !isToggling && (!inputReady || !controllerReady)));
         if (debugCaptureActive) {
             const swallow = (event) => { event.preventDefault(); event.stopPropagation(); };
             const stopping = controllerDebug.pending === "stop" || controllerSnapshot.state === "stopping";
@@ -5605,6 +5605,7 @@
                                     if (isToggling)
                                         return;
                                     setIsToggling(true);
+                                    setRpcError("");
                                     setEnabled(next);
                                     logic.enabled = next;
                                     if (!next) {
@@ -5675,7 +5676,7 @@
                                 ": ",
                                 React__default["default"].createElement("strong", null, buttons.join(' + ')))),
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
-                            React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", disabled: !controllerReady || recording || !!pendingDraft || testPhase !== "idle", onClick: beginCapture }, t("Change binding"))),
+                            React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", disabled: !enabled || isToggling || !controllerReady || recording || !!pendingDraft || testPhase !== "idle", onClick: beginCapture }, t("Change binding"))),
                         bindingMessage && React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement("div", { role: "status" }, bindingMessage))),
                     React__default["default"].createElement(deckyFrontendLib.PanelSection, { title: t("Try it") },
@@ -5901,7 +5902,7 @@
                             React__default["default"].createElement("div", null,
                                 t("Keyboard helper"),
                                 ": ",
-                                inputReady ? t("Ready") : t("Unavailable"))),
+                                !enabled ? t("Off") : inputReady ? t("Ready") : t("Unavailable"))),
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement("div", null,
                                 t("Backend"),
@@ -5923,7 +5924,7 @@
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement("div", null, t("Record up to 30 seconds of controller input."))),
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
-                            React__default["default"].createElement("div", null, t("Press each paddle, then A. Do not type."))),
+                            React__default["default"].createElement("div", null, enabled ? t("Press each paddle, then A. Do not type.") : t("Decktation is off"))),
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement("div", { role: "status", "aria-live": "polite" },
                                 controllerSnapshot.state === "starting" && React__default["default"].createElement("div", null, t("Waiting for controller listener...")),
@@ -5945,7 +5946,7 @@
                                     controllerSnapshot.device_count),
                                 controllerSnapshot.session && React__default["default"].createElement("div", null, t("Capture continues if you close this panel.")))),
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
-                            React__default["default"].createElement(deckyFrontendLib.ButtonItem, { key: "controller-debug-start", layout: "below", onClick: () => controllerDebug.error ? controllerClient.refresh() : controllerClient.start() }, controllerButtonLabel)),
+                            React__default["default"].createElement(deckyFrontendLib.ButtonItem, { key: "controller-debug-start", layout: "below", disabled: isToggling || (!enabled && !controllerDebug.error), onClick: () => controllerDebug.error ? controllerClient.refresh() : controllerClient.start() }, controllerButtonLabel)),
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement("div", { style: { fontSize: "12px" } }, t("Includes host/build details, controller interfaces and button transitions. Excludes typing, audio, transcripts, serials and input paths."))),
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
