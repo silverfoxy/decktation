@@ -252,6 +252,8 @@
       "Type text as keystrokes": "Type text as keystrokes",
       "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.",
       "Could not update text insertion mode": "Could not update text insertion mode",
+      "Keyboard backend": "Keyboard backend",
+      "Could not update keyboard backend": "Could not update keyboard backend",
       "Text insertion": "Text insertion",
       "Paste (default)": "Paste (default)",
       "Press Enter yourself": "Press Enter yourself",
@@ -793,6 +795,8 @@
       "Type text as keystrokes": "Escribir texto como pulsaciones de teclas",
       "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "Para juegos que bloquean el pegado, como Old School RuneScape. Más lento; solo distribución de teclado estadounidense y ASCII.",
       "Could not update text insertion mode": "No se pudo cambiar el modo de entrada de texto",
+      "Keyboard backend": "Motor de teclado",
+      "Could not update keyboard backend": "No se pudo cambiar el motor de teclado",
       "Press Enter yourself": "Pulsar Enter manualmente",
       "Type into chat without submitting": "Escribir en el chat sin enviar",
       Send: Send$8,
@@ -1131,6 +1135,8 @@
       "Type text as keystrokes": "Вводить текст нажатием клавиш",
       "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "Для игр, блокирующих вставку, например Old School RuneScape. Медленнее; только раскладка США и ASCII.",
       "Could not update text insertion mode": "Не удалось изменить режим ввода текста",
+      "Keyboard backend": "Механизм ввода с клавиатуры",
+      "Could not update keyboard backend": "Не удалось изменить механизм ввода с клавиатуры",
       "Press Enter yourself": "Нажать Enter самостоятельно",
       "Type into chat without submitting": "Ввести в чат без отправки",
       Send: Send$7,
@@ -1469,6 +1475,8 @@
       "Type text as keystrokes": "Escrever texto como teclas premidas",
       "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "Para jogos que bloqueiam a colagem, como Old School RuneScape. Mais lento; apenas teclado americano e ASCII.",
       "Could not update text insertion mode": "Não foi possível alterar o modo de introdução de texto",
+      "Keyboard backend": "Mecanismo de teclado",
+      "Could not update keyboard backend": "Não foi possível alterar o mecanismo de teclado",
       "Press Enter yourself": "Premir Enter manualmente",
       "Type into chat without submitting": "Escrever no chat sem enviar",
       Send: Send$6,
@@ -1807,6 +1815,8 @@
       "Type text as keystrokes": "Wpisuj tekst jako naciśnięcia klawiszy",
       "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "Dla gier blokujących wklejanie, takich jak Old School RuneScape. Wolniejsze; tylko układ klawiatury US i ASCII.",
       "Could not update text insertion mode": "Nie udało się zmienić trybu wprowadzania tekstu",
+      "Keyboard backend": "Mechanizm obsługi klawiatury",
+      "Could not update keyboard backend": "Nie udało się zmienić mechanizmu obsługi klawiatury",
       "Press Enter yourself": "Naciśnij Enter samodzielnie",
       "Type into chat without submitting": "Wpisz na czacie bez wysyłania",
       Send: Send$5,
@@ -2145,6 +2155,8 @@
       "Type text as keystrokes": "텍스트를 키 입력으로 입력",
       "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "Old School RuneScape처럼 붙여넣기를 막는 게임용입니다. 느리며 미국식 키보드 배열과 ASCII만 지원합니다.",
       "Could not update text insertion mode": "텍스트 입력 모드를 변경할 수 없습니다",
+      "Keyboard backend": "키보드 백엔드",
+      "Could not update keyboard backend": "키보드 백엔드를 변경할 수 없습니다",
       "Press Enter yourself": "Enter 직접 누르기",
       "Type into chat without submitting": "전송하지 않고 채팅에 입력",
       Send: Send$4,
@@ -2483,6 +2495,8 @@
       "Type text as keystrokes": "テキストをキー入力として送信",
       "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "Old School RuneScape など、貼り付けを禁止するゲーム向け。低速・米国キーボード配列と ASCII のみ。",
       "Could not update text insertion mode": "テキスト入力方式を変更できませんでした",
+      "Keyboard backend": "キーボードバックエンド",
+      "Could not update keyboard backend": "キーボードバックエンドを変更できませんでした",
       "Press Enter yourself": "Enterを自分で押す",
       "Type into chat without submitting": "送信せずにチャットへ入力",
       Send: Send$3,
@@ -2821,6 +2835,8 @@
       "Type text as keystrokes": "Text als Tastenanschläge eingeben",
       "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "Für Spiele, die Einfügen blockieren, wie Old School RuneScape. Langsamer; nur US-Tastaturlayout und ASCII.",
       "Could not update text insertion mode": "Texteingabemodus konnte nicht geändert werden",
+      "Keyboard backend": "Tastatur-Backend",
+      "Could not update keyboard backend": "Tastatur-Backend konnte nicht geändert werden",
       "Press Enter yourself": "Enter selbst drücken",
       "Type into chat without submitting": "In den Chat schreiben, ohne zu senden",
       Send: Send$2,
@@ -3159,6 +3175,8 @@
       "Type text as keystrokes": "Saisir le texte touche par touche",
       "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "Pour les jeux qui bloquent le collage, comme Old School RuneScape. Plus lent ; clavier américain et ASCII uniquement.",
       "Could not update text insertion mode": "Impossible de modifier le mode de saisie du texte",
+      "Keyboard backend": "Moteur de saisie clavier",
+      "Could not update keyboard backend": "Impossible de changer le moteur de saisie clavier",
       "Press Enter yourself": "Appuyer sur Entrée soi-même",
       "Type into chat without submitting": "Écrire dans le chat sans envoyer",
       Send: Send$1,
@@ -3497,6 +3515,8 @@
       "Type text as keystrokes": "以按键方式输入文本",
       "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "适用于禁止粘贴的游戏，例如 Old School RuneScape。速度较慢；仅支持美式键盘布局和 ASCII。",
       "Could not update text insertion mode": "无法更改文本输入模式",
+      "Keyboard backend": "键盘后端",
+      "Could not update keyboard backend": "无法切换键盘后端",
       "Press Enter yourself": "自行按 Enter",
       "Type into chat without submitting": "输入到聊天框但不发送",
       Send: Send,
@@ -12684,6 +12704,7 @@
     const sendArmedDraftRpc = callable("send_armed_draft");
     const setManualSendRpc = callable("set_manual_send");
     const setTextInsertionModeRpc = callable("set_text_insertion_mode");
+    const setKeyboardBackendRpc = callable("set_keyboard_backend");
     const setRememberLastChannelRpc = callable("set_remember_last_channel");
     const setShareDiagnosticsRpc = callable("set_share_diagnostics");
     const setRecordingIndicatorRpc = callable("set_recording_indicator");
@@ -13021,6 +13042,7 @@
         }, []);
         const [manualSend, setManualSend] = React.useState(false);
         const [textInsertionMode, setTextInsertionMode] = React.useState("paste");
+        const [keyboardBackend, setKeyboardBackend] = React.useState("xtest");
         const [rememberLastChannel, setRememberLastChannel] = React.useState(false);
         const [shareDiagnostics, setShareDiagnostics] = React.useState(false);
         const [controllerBackend, setControllerBackend] = React.useState("legacy");
@@ -13197,6 +13219,7 @@
                             setManualSend(config.manualSend);
                         }
                         setTextInsertionMode(config.textInsertionMode || (config.typeAsKeys === true ? "ydotool" : "paste"));
+                        setKeyboardBackend(config.keyboardBackend || "xtest");
                         if (config.rememberLastChannel !== undefined) {
                             setRememberLastChannel(config.rememberLastChannel);
                         }
@@ -13814,6 +13837,22 @@
                                         }
                                         else
                                             setRpcError(result.error || t("Could not update text insertion mode"));
+                                    }
+                                    catch (error) {
+                                        setRpcError(String(error));
+                                    }
+                                } })),
+                        React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
+                            React__default["default"].createElement(deckyFrontendLib.DropdownItem, { label: t("Keyboard backend"), menuLabel: t("Keyboard backend"), rgOptions: [{ data: "xtest", label: "XTEST (X11)" }, { data: "ydotool", label: "ydotool" }], selectedOption: keyboardBackend, onChange: async (option) => {
+                                    try {
+                                        const next = String(option.data);
+                                        const result = await setKeyboardBackendRpc(next);
+                                        if (result.success) {
+                                            setKeyboardBackend(next);
+                                            setRpcError("");
+                                        }
+                                        else
+                                            setRpcError(result.error || t("Could not update keyboard backend"));
                                     }
                                     catch (error) {
                                         setRpcError(String(error));

@@ -39,11 +39,11 @@ Decktation includes four presets defined in [`defaults/game_presets.json`](../de
 | Preset | Behavior |
 | --- | --- |
 | **World of Warcraft** | For chat channels, opens chat, adds the selected channel command, and sends with Enter. |
-| **WoW Forever** | Uses WoW channels and opens chat with Enter, then submits with controller A. Requires in-game validation with your controller setup. |
+| **WoW Forever** | Uses WoW channels and opens and submits chat with Enter through the selected keyboard backend. Controller A remains available in the profile editor. |
 | **Guild Wars 2** | For chat channels, opens chat, adds the selected channel command, and sends with Enter. |
 | **Generic** | Enters text directly in the focused field without opening or sending game chat. |
 
-In **Edit game profile**, open **Sending → Submit chat with** to choose Enter, Controller A, or Do not submit for each profile. Controller A emits the Linux `BTN_SOUTH` button, not the keyboard letter A. **Press Enter yourself** overrides automatic submission; the **type** channel also never submits. Steam Input/Proton must pass the synthetic button through to the game.
+In **Edit game profile**, open **Sending → Submit chat with** to choose Enter, Controller A, or Do not submit for each profile. **Advanced settings → Sending → Keyboard backend** selects how keyboard shortcuts, typing, and Enter reach the game. **XTEST (X11)** uses the focused X11 or XWayland window and needs no keyboard daemon. **ydotool** uses a virtual Linux keyboard and can be selected for native Wayland games. Both support Paste and Type. Controller A uses the Steam virtual gamepad and remains a separate submission option. **Press Enter yourself** and the **type** channel leave chat unsent.
 
 In WoW or GW2, start a message with a spoken channel name to route it. For example, “party ready” selects party chat, and “guild: hello” selects guild chat. Leave a pause between the trigger and message so transcription produces a space or punctuation, especially in languages without regular word spacing. The **type** channel enters the text without opening or sending game chat.
 
