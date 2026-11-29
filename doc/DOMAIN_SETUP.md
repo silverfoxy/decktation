@@ -10,6 +10,7 @@ catalogs, and release metadata. It stores no plugin ZIPs. Stable ZIPs live in Gi
 | Product landing (English / Spanish) | `https://decktation.com/` and `/es/` | Serve Astro static assets |
 | Release / test-build list | `https://decktation.com/downloads/` | Fetch generated download index from GitHub Pages |
 | Latest stable plugin ZIP | `https://decktation.com/Decktation.zip` | Redirect download to GitHub Releases |
+| Latest experimental rootless ZIP | `https://decktation.com/Decktation-rootless.zip` | Redirect to the rootless asset on GitHub's latest release |
 | Custom Decky store | `https://decktation.com/plugins.json` | Fetch catalog and add Decky's CORS headers |
 | PR test builds | `https://decktation.com/pulls/…/Decktation.zip` | Verify trusted metadata and redirect to a signed Actions artifact download |
 | Versioned releases | `https://decktation.com/releases/…` | Fetch metadata; redirect ZIPs to GitHub Releases |
@@ -77,6 +78,7 @@ curl -fI https://decktation.com/es/
 curl -fI https://decktation.com/downloads/
 curl -fI https://decktation.com/Decktation.zip
 curl -fIL https://decktation.com/Decktation.zip
+curl -fIL https://decktation.com/Decktation-rootless.zip
 curl -fI https://github.com/silverfoxy/decktation/releases/latest/download/decktation.zip
 curl -fi https://decktation.com/plugins.json
 curl -fi https://homebrew.imsilverfoxy.com/plugins.json

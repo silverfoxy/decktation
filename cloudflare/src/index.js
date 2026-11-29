@@ -78,12 +78,15 @@ async function handleSite(request, url) {
   // serve downloads directly, including Range requests and HEAD probes.
   if (url.pathname.endsWith(".zip")) {
     const release = /^\/releases\/(v[0-9A-Za-z.+-]+)\/(?:decktation|Decktation)\.zip$/.exec(url.pathname);
-    const latest = ["/latest.zip", "/decktation.zip", "/Decktation.zip",
+    const latestStable = ["/latest.zip", "/decktation.zip", "/Decktation.zip",
       "/releases/latest/decktation.zip", "/releases/latest/Decktation.zip"].includes(url.pathname);
+    const latestAsset = url.pathname === "/Decktation-rootless.zip"
+      ? "Decktation-rootless.zip"
+      : latestStable ? "Decktation.zip" : null;
     const target = release
       ? `https://github.com/silverfoxy/decktation/releases/download/${release[1]}/Decktation.zip${url.search}`
-      : latest
-        ? `https://github.com/silverfoxy/decktation/releases/latest/download/Decktation.zip${url.search}`
+      : latestAsset
+        ? `https://github.com/silverfoxy/decktation/releases/latest/download/${latestAsset}${url.search}`
         : upstreamUrl.replace(/(\/branches\/[^/]+\/)decktation\.zip(?=\?|$)/, "$1Decktation.zip");
     return new Response(null, {
       status: 302,

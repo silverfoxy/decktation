@@ -166,6 +166,18 @@ test("stable aliases and versioned ZIPs download from GitHub Releases", async (t
   assert.equal(fetch.mock.callCount(), 0);
 });
 
+test("rootless ZIP redirects to the latest GitHub release asset", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", () => { throw new Error("Unexpected fetch"); });
+  for (const method of ["GET", "HEAD"]) {
+    const response = await worker.fetch(request("/Decktation-rootless.zip?download=1", method));
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("Location"),
+      "https://github.com/silverfoxy/decktation/releases/latest/download/Decktation-rootless.zip?download=1");
+    assert.equal(response.headers.get("Cache-Control"), "no-store");
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
 test("walkthrough and release pages use static assets for GET and HEAD", async (t) => {
   const fetch = t.mock.method(globalThis, "fetch", () => { throw new Error("Unexpected origin fetch"); });
   const env = { ASSETS: { fetch: async req => new Response(null, {
