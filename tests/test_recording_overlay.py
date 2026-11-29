@@ -3,6 +3,8 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 import json
 
+import pytest
+
 import decktation_backend
 import recording_overlay_manager
 from recording_overlay_manager import RecordingOverlay
@@ -36,6 +38,23 @@ def test_show_schedules_discovery_without_running_probe_inline(monkeypatch):
 
     scheduled.assert_called_once_with()
     assert overlay.desired_state == "compact"
+
+
+@pytest.mark.parametrize('uid, credentials', [
+    (0, {'user': 1000, 'group': 1000, 'extra_groups': []}),
+    (1000, {}),
+])
+def test_display_probe_uses_existing_identity_when_rootless(monkeypatch, uid, credentials):
+    overlay = RecordingOverlay('/plugin', MagicMock(), enabled=False)
+    overlay.session_user = SimpleNamespace(pw_uid=1000, pw_gid=1000, pw_dir='/home/deck', pw_name='deck')
+    monkeypatch.setattr(recording_overlay_manager.os, 'geteuid', lambda: uid)
+    monkeypatch.setattr(overlay, '_display_candidates', lambda: [':0'])
+    run = MagicMock(return_value=SimpleNamespace(returncode=0, stdout='GAMESCOPE_XWAYLAND_SERVER_ID = 0'))
+    monkeypatch.setattr(recording_overlay_manager.subprocess, 'run', run)
+
+    assert overlay._find_display() == ':0'
+    assert {key: value for key, value in run.call_args.kwargs.items()
+            if key in {'user', 'group', 'extra_groups'}} == credentials
 
 
 def test_discovery_uses_latest_visible_state(monkeypatch):
