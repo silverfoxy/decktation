@@ -35,6 +35,7 @@ def test_editor_persists_and_preserves_other_settings(editor, tmp_path):
     ("channels", {"party": "/p\n/quit"}),
     ("hotwords", ["bad\tword"]),
     ("channel_triggers", {"team": "missing"}),
+    ("channel_trigger_language", "unsupported"),
     ("default_channel", "missing"),
 ])
 def test_editor_rejects_invalid_settings_without_writing(editor, tmp_path, field, value):
@@ -50,6 +51,14 @@ def test_custom_trigger_and_vocabulary_apply_after_switching_profiles():
     assert voice.build_prompt_from_context()[1] == "Azeroth"
     voice.set_preset({"channels": {"type": ""}, "default_channel": "type"})
     assert voice._parse_channel_and_text("team hello")[:2] == ("type", "team hello")
+
+
+def test_spoken_channel_language_is_saved_per_profile(editor):
+    assert asyncio.run(editor.save_profile_editor("wow", {**profile(), "channel_trigger_language": "ru"}))["success"]
+    assert asyncio.run(editor.get_profile_editor("wow"))["profile"]["channel_trigger_language"] == "ru"
+    assert asyncio.run(editor.get_profile_editor("generic"))["profile"]["channel_trigger_language"] == "auto"
+    assert asyncio.run(editor.save_profile_editor("wow", profile()))["success"]
+    assert asyncio.run(editor.get_profile_editor("wow"))["profile"]["channel_trigger_language"] == "ru"
 
 
 def test_save_applies_to_running_service_and_blocks_pending_drafts(editor, monkeypatch):

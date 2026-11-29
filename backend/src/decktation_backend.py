@@ -1651,12 +1651,17 @@ class Plugin:
         if game not in presets:
             return {"success": False, "error": "Unknown game profile"}
         profile = presets[game]
+        config = _read_button_config()
         with open(PRESETS_FILE) as source:
             builtin_profiles = json.load(source)
-        return {"success": True, "can_delete": game not in builtin_profiles, "profile": {
+        return {"success": True, "can_delete": game not in builtin_profiles,
+                "transcription_language": ("auto" if config["modelSize"].startswith("parakeet-")
+                                           else config["transcriptionLanguage"]),
+                "profile": {
             "hotwords": profile.get("hotwords", []),
             "channels": profile.get("channels", {}),
             "channel_triggers": profile.get("channel_triggers", {}),
+            "channel_trigger_language": profile.get("channel_trigger_language", "auto"),
             "default_channel": profile.get("default_channel", "type"),
             "chat_send_key": profile.get("chat_send_key", "enter"),
             "casual_case": bool(profile.get("casual_case", False)),
@@ -1693,6 +1698,10 @@ class Plugin:
                 raise ValueError("Spoken triggers must be unique lowercase phrases targeting a channel.")
             if profile.get("default_channel") not in channels:
                 raise ValueError("Choose an existing default channel.")
+            trigger_language = profile.get("channel_trigger_language", presets[game].get("channel_trigger_language", "auto"))
+            if not isinstance(trigger_language, str) or (
+                    trigger_language != "auto" and trigger_language not in SUPPORTED_WHISPER_LANGUAGES):
+                raise ValueError("Unsupported spoken channel language.")
             send_key = profile.get("chat_send_key", presets[game].get("chat_send_key", "enter"))
             if send_key not in (None, "enter", "controller_a"):
                 raise ValueError("Choose Enter, Controller A, or no chat submission.")
@@ -1713,6 +1722,7 @@ class Plugin:
             override.update({key: profile[key] for key in (
                 "hotwords", "channels", "channel_triggers", "default_channel")})
             override["chat_send_key"] = send_key
+            override["channel_trigger_language"] = trigger_language
             override["casual_case"] = casual_case
             existing[game] = override
             path = os.path.join(CONFIG_DIR, "profiles.json")

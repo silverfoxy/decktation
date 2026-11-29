@@ -3,6 +3,8 @@ import { DialogButton, Dropdown, Focusable, Navigation, TextField, TextFieldProp
 import { callable } from "@decky/api";
 import { t } from "./i18n";
 import { moveEditorFocus, moveEditorKeyFocus } from "./profileEditorNavigation";
+import channelLanguages from "../defaults/channel_languages.json";
+import languageNames from "./locales/language-names.json";
 
 export const PROFILE_EDITOR_ROUTE = "/decktation/profiles";
 export function openProfileEditor() {
@@ -13,6 +15,7 @@ type Profile = {
     hotwords: string[];
     channels: Record<string, string>;
     channel_triggers: Record<string, string>;
+    channel_trigger_language?: string;
     default_channel: string;
     casual_case: boolean;
     chat_send_key?: "enter" | "controller_a" | null;
@@ -25,6 +28,9 @@ const getActivePreset = callable<[], any>("get_active_preset");
 const createProfile = callable<[name: string], any>("create_profile");
 const deleteProfile = callable<[game: string], any>("delete_profile");
 const title = (channel: string) => channel.replace(/_/g, " ");
+const spokenLanguages = Object.entries(languageNames).map(([data, label]) => ({ data, label }));
+const localizedChannels: Record<string, Record<string, string[]>> = channelLanguages.localized_channels;
+const legacyLanguages: Record<string, { channels: Record<string, string[]> }> = channelLanguages.languages;
 // Use raw full-screen controls, rather than Steam's tall quick-access form rows.
 function EditorTextField({ label, description, ...props }: TextFieldProps) {
     return <div className="editor-field">
@@ -93,6 +99,7 @@ export function ProfileEditor() {
     const [game, setGame] = useState("");
     const [presets, setPresets] = useState<Preset[]>([]);
     const [profile, setProfile] = useState<Profile | null>(null);
+    const [transcriptionLanguage, setTranscriptionLanguage] = useState("auto");
     const [selected, setSelected] = useState("");
     const [tab, setTab] = useState<"channels" | "keywords" | "sending">("channels");
     const [canDelete, setCanDelete] = useState(false);
@@ -231,6 +238,7 @@ export function ProfileEditor() {
             if (!active) return;
             if (!result.success) { setError(result.error); return; }
             setCanDelete(!!result.can_delete);
+            setTranscriptionLanguage(result.transcription_language || "auto");
             const loaded = result.profile;
             setProfile({ ...loaded, hotwords: Array.isArray(loaded.hotwords) ? loaded.hotwords : loaded.hotwords ? [loaded.hotwords] : [] });
             setSelected(loaded.default_channel);
@@ -261,6 +269,10 @@ export function ProfileEditor() {
     const filtered = profile ? Object.keys(profile.channels).filter(channel =>
         `${title(channel)} ${profile.channels[channel]} ${Object.entries(profile.channel_triggers).filter(([, value]) => value === channel).map(([key]) => key).join(" ")}`.toLowerCase().includes(search.toLowerCase())) : [];
     const aliases = profile ? Object.entries(profile.channel_triggers).filter(([, channel]) => channel === selected).map(([phrase]) => phrase) : [];
+    const triggerLanguage = profile?.channel_trigger_language || "auto";
+    const effectiveLanguage = triggerLanguage === "auto" ? transcriptionLanguage : triggerLanguage;
+    const builtInTriggers = localizedChannels[effectiveLanguage]?.[selected]
+        ?? channelLanguages.enabled_languages.flatMap(language => legacyLanguages[language]?.channels[selected] || []);
     const navigate = (event: any) => {
         if (!busy && editor.current && moveEditorFocus(editor.current, event.detail.button, event.target)) {
             event.preventDefault(); event.stopPropagation();
@@ -313,6 +325,14 @@ export function ProfileEditor() {
         {profile && tab === "sending" && <Focusable className="keywords" flow-children="column">
             <h2>{t("Sending")}</h2>
             <Focusable className="inline" flow-children="row" data-nav-row>
+                <span>{t("Spoken channel language")}</span>
+                <Dropdown menuLabel={t("Spoken channel language")} disabled={disabled}
+                    rgOptions={[{ data:"auto", label:t("Follow transcription language") }, ...spokenLanguages]}
+                    selectedOption={triggerLanguage}
+                    onChange={option => update({ ...profile, channel_trigger_language: String(option.data) })} />
+            </Focusable>
+            {effectiveLanguage === "auto" && <p className="hint">{t("Auto Detect matches channel phrases across all supported languages.")}</p>}
+            <Focusable className="inline" flow-children="row" data-nav-row>
             <span>{t("Submit chat with")}</span>
             <Dropdown menuLabel={t("Submit chat with")} disabled={disabled}
                 selectedOption={profile.chat_send_key === null ? "none" : profile.chat_send_key || "enter"}
@@ -360,7 +380,9 @@ export function ProfileEditor() {
                 <div className="field"><DialogButton className="editor-button" disabled={disabled || profile.default_channel === selected}
                     onClick={() => update({ ...profile, default_channel:selected })}>{profile.default_channel === selected ? "★ " : "☆ "}{t("Use as default channel")}</DialogButton></div>
                 <div className="trigger-section"><h2>{t("Additional spoken triggers")}</h2>
-                <p className="hint">{t("Say a trigger before your message to select this channel. Built-in language triggers remain available.")}</p>
+                <p className="hint">{builtInTriggers.length
+                    ? t("Trigger examples: {triggers}", {triggers: builtInTriggers.join(" · ")})
+                    : t("Say a trigger before your message to select this channel. Built-in language triggers remain available.")}</p>
                 <Focusable className="chips" flow-children="row" data-nav-row>{aliases.map(phrase => <DialogButton className="editor-button" key={phrase} disabled={disabled} onClick={() => {
                     const next = { ...profile.channel_triggers }; delete next[phrase]; update({ ...profile, channel_triggers:next });
                 }}>{t("Remove trigger")}: {phrase} ×</DialogButton>)}</Focusable>
