@@ -9,9 +9,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- Localized spoken chat-channel triggers for all 100 supported Whisper languages,
-  including the 25 Parakeet languages. Choose a spoken channel language per game
-  profile when using Auto Detect, or follow the selected Whisper language.
+- Localized spoken chat-channel triggers for all 100 languages in the Whisper
+  selector, including the 25 Parakeet languages. Auto Detect checks the opening
+  phrase across languages. A per-profile language selection narrows the match.
 - Recognized Russian channel phrases can now be remembered for subsequent
   unprefixed messages in the WoW profile.
 

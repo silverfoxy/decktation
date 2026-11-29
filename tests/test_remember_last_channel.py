@@ -47,18 +47,22 @@ def test_bundled_vocabulary_routes_every_supported_language():
     assert vocabulary.keys() == SUPPORTED_WHISPER_LANGUAGES
     assert parakeet_languages <= vocabulary.keys()
     assert vocabulary.keys() == json.loads((root / "src/locales/language-names.json").read_text()).keys()
+    automatic = WoWVoiceChat(preset={"channels": channels}, lazy_load=True)
     for language, entries in vocabulary.items():
         assert {"party", "raid", "guild", "say", "channel_1"} <= entries.keys(), language
         service = WoWVoiceChat(preset={"channel_trigger_language": language, "channels": channels}, lazy_load=True)
         for channel, phrases in entries.items():
             assert channel in channels and phrases, (language, channel)
             for phrase in phrases:
-                assert service._parse_channel_and_text(f"{phrase}: Message") == (channel, "Message", True), (language, phrase)
+                expected = (channel, "Message", True)
+                assert service._parse_channel_and_text(f"{phrase}: Message") == expected, (language, phrase)
+                assert automatic._parse_channel_and_text(f"{phrase}: Message") == expected, (language, phrase)
 
 
 @pytest.mark.parametrize("model, transcription, trigger_language", [
     ("base", "ru", "auto"), ("base", None, "ru"),
-    ("parakeet-v3", None, "ru"), ("parakeet-ultra", None, "ru"),
+    ("base", None, "auto"), ("parakeet-v3", "en", "auto"),
+    ("parakeet-ultra", None, "auto"),
 ])
 def test_russian_guild_is_remembered_for_the_next_dictation(monkeypatch, model, transcription, trigger_language):
     sent = []
@@ -84,10 +88,26 @@ def test_russian_guild_is_remembered_for_the_next_dictation(monkeypatch, model, 
     assert remembered == ["guild"]
 
 
-def test_auto_without_a_language_preserves_legacy_triggers():
+def test_auto_matches_localized_and_legacy_phrases():
     service = WoWVoiceChat(preset=PRESET, lazy_load=True)
-    assert service._parse_channel_and_text("группа, привет") == ("say", "группа, привет", False)
+    assert service._parse_channel_and_text("группа, привет") == ("party", "привет", True)
     assert service._parse_channel_and_text("groupe, salut") == ("party", "salut", True)
+
+
+def test_auto_ignores_ambiguous_longest_phrase_and_custom_override_resolves_it(monkeypatch, tmp_path):
+    monkeypatch.setenv("DECKY_PLUGIN_DIR", str(tmp_path))
+    (tmp_path / "channel_languages.json").write_text(json.dumps({
+        "localized_channels": {
+            "en": {"party": ["chat", "chat now"]},
+            "fr": {"raid": ["chat now"]},
+        }
+    }))
+    service = WoWVoiceChat(preset=PRESET, lazy_load=True)
+    assert service._parse_channel_and_text("Chat now, test") == ("say", "Chat now, test", False)
+    service.set_preset({**PRESET, "channel_trigger_language": "fr"})
+    assert service._parse_channel_and_text("Chat now, test") == ("raid", "test", True)
+    service.set_preset({**PRESET, "channel_triggers": {"chat now": "party"}})
+    assert service._parse_channel_and_text("Chat now, test") == ("party", "test", True)
 
 
 def test_localized_separator_and_custom_override():

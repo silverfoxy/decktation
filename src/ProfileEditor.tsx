@@ -331,7 +331,7 @@ export function ProfileEditor() {
                     selectedOption={triggerLanguage}
                     onChange={option => update({ ...profile, channel_trigger_language: String(option.data) })} />
             </Focusable>
-            {effectiveLanguage === "auto" && <p className="hint">{t("Choose a spoken channel language here when using Auto Detect.")}</p>}
+            {effectiveLanguage === "auto" && <p className="hint">{t("Auto Detect matches channel phrases across all supported languages.")}</p>}
             <Focusable className="inline" flow-children="row" data-nav-row>
             <span>{t("Submit chat with")}</span>
             <Dropdown menuLabel={t("Submit chat with")} disabled={disabled}
@@ -381,7 +381,7 @@ export function ProfileEditor() {
                     onClick={() => update({ ...profile, default_channel:selected })}>{profile.default_channel === selected ? "★ " : "☆ "}{t("Use as default channel")}</DialogButton></div>
                 <div className="trigger-section"><h2>{t("Additional spoken triggers")}</h2>
                 <p className="hint">{builtInTriggers.length
-                    ? t("Built-in triggers: {triggers}", {triggers: builtInTriggers.join(" · ")})
+                    ? t("Trigger examples: {triggers}", {triggers: builtInTriggers.join(" · ")})
                     : t("Say a trigger before your message to select this channel. Built-in language triggers remain available.")}</p>
                 <Focusable className="chips" flow-children="row" data-nav-row>{aliases.map(phrase => <DialogButton className="editor-button" key={phrase} disabled={disabled} onClick={() => {
                     const next = { ...profile.channel_triggers }; delete next[phrase]; update({ ...profile, channel_triggers:next });

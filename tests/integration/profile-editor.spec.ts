@@ -37,7 +37,7 @@ test('spoken channel language shows localized triggers and persists per profile'
   await language.selectOption('ru');
   await page.getByRole('button', { name: 'Channels', exact: true }).click();
   await page.getByRole('button', { name: /^guild /i }).click();
-  await expect(page.getByText(/^Built-in triggers:/)).toContainText('гильдия');
+  await expect(page.getByText(/^Trigger examples:/)).toContainText('гильдия');
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Saved');
   expect((await harness.rpc('get_profile_editor', ['wow'])).profile.channel_trigger_language).toBe('ru');

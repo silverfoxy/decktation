@@ -384,6 +384,7 @@ class WoWVoiceChat:
 
         self.channel_triggers = {}  # Maps trigger word -> channel name
         self.localized_channel_triggers = {}
+        self.auto_channel_triggers = self.channel_triggers
 
         # Try to load language config file
         plugin_root = Path(
@@ -432,6 +433,13 @@ class WoWVoiceChat:
                 }
                 for language, channels in config.get("localized_channels", {}).items()
             }
+            automatic = {}
+            for phrases in self.localized_channel_triggers.values():
+                for trigger, channel in phrases.items():
+                    if automatic.setdefault(trigger, channel) != channel:
+                        automatic[trigger] = None
+            # Retain the meaning of the original built-in English and French aliases.
+            self.auto_channel_triggers = {**automatic, **self.channel_triggers}
 
             print(f"Loaded {len(enabled_languages)} languages with {len(self.channel_triggers)} channel triggers")
         except Exception as e:
@@ -779,22 +787,26 @@ class WoWVoiceChat:
         language = self.preset.get("channel_trigger_language", "auto")
         if not isinstance(language, str) or language == "auto":
             language = None if self.model_size in PARAKEET_MODELS else self.transcription_language
-        triggers = {**self.channel_triggers, **self.localized_channel_triggers.get(language, {})}
-        triggers.update({
+        triggers = (self.auto_channel_triggers if language is None else
+                    {**self.channel_triggers, **self.localized_channel_triggers.get(language, {})})
+        custom = {
             _normalize_channel_trigger(trigger): channel
             for trigger, channel in self.preset.get("channel_triggers", {}).items()
-        })
+        }
         # Try complete prefixes up to the longest configured phrase. A later
         # match wins, so a phrase such as "guild chat" takes priority over "guild".
         selected = None
-        longest = max(map(len, triggers), default=0)
+        longest = max(max(map(len, triggers), default=0), max(map(len, custom), default=0))
         for separator in _CHANNEL_SEPARATOR.finditer(text):
             phrase = _normalize_channel_trigger(text[:separator.start()])
             if len(phrase) > longest:
                 break
-            channel_name = triggers.get(phrase)
+            channel_name = custom.get(phrase, triggers.get(phrase))
             if channel_name in self.channel_commands:
                 selected = channel_name, separator.end()
+            elif channel_name is None and phrase in triggers:
+                # A longer ambiguous match cannot safely fall back to a shorter trigger.
+                selected = None
         if selected:
             channel, offset = selected
             message = text[offset:].strip()
