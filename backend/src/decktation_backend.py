@@ -77,9 +77,13 @@ sys.path.insert(0, plugin_path)
 telemetry_available = False
 telemetry_upload_controller_report = None
 plugin_version = "unknown"
+rootless_package = False
 try:
     with open(os.path.join(plugin_path, "plugin.json")) as version_file:
-        plugin_version = json.load(version_file).get("version", "unknown")
+        manifest = json.load(version_file)
+        plugin_version = manifest.get("version", "unknown")
+        flags = manifest.get("flags")
+        rootless_package = isinstance(flags, list) and "root" not in flags
 except (OSError, ValueError, AttributeError):
     logger.warning("updater: installed version unavailable")
 try:
@@ -1876,9 +1880,13 @@ class Plugin:
     async def get_plugin_update(self, force: bool = False):
         if not isinstance(force, bool):
             return {"success": False, "error": "Could not check for updates."}
+        if rootless_package:
+            return {"success": True, "current": plugin_version, "update_available": False, "manual_update": True}
         return await asyncio.to_thread(Plugin.updater.check, force)
 
     async def prepare_plugin_update(self, version: str):
+        if rootless_package:
+            return {"success": False, "error": "Install Decktation-rootless.zip from GitHub Releases to update."}
         if Plugin.update_preparing:
             return {"success": False, "error": "An update is already being prepared."}
         if not isinstance(version, str):

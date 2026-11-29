@@ -5699,7 +5699,8 @@
                             React__default["default"].createElement("div", null, t("Version {version}", { version: updateInfo?.current || version }))),
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement("div", { role: "status" }, updateError || (updateInfo?.success ?
-                                updateInfo.update_available ? t("Update available: {version}", { version: updateInfo.version }) : t("Up to date") : t("Checking for updates...")))),
+                                updateInfo.manual_update ? t("Install Decktation-rootless.zip from GitHub Releases to update.")
+                                    : updateInfo.update_available ? t("Update available: {version}", { version: updateInfo.version }) : t("Up to date") : t("Checking for updates...")))),
                         updateInfo?.success && updateInfo.update_available && React__default["default"].createElement(React__default["default"].Fragment, null,
                             React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                                 React__default["default"].createElement("div", null,
@@ -5709,7 +5710,7 @@
                             React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                                 React__default["default"].createElement("div", { ref: updateActionRowRef },
                                     React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", disabled: updateBusy, onClick: startUpdate }, updatePhase === "preparing" ? t("Preparing update...") : updatePhase === "waiting" ? t("Waiting for Decky confirmation...") : t("Update to {version}", { version: updateInfo.version }))))),
-                        React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
+                        !updateInfo?.manual_update && React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement("div", { ref: updateInfo?.update_available ? undefined : updateActionRowRef },
                                 React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", disabled: checkingUpdate || updatePhase !== "idle", onClick: () => { void checkUpdate(true); } }, t("Check again")))))),
                 page === "advanced" && React__default["default"].createElement(React__default["default"].Fragment, null,

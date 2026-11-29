@@ -265,6 +265,22 @@ def test_stage_version_only_security_boundary(monkeypatch, tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+def test_rootless_package_cannot_check_for_or_stage_a_regular_update(monkeypatch):
+    import decktation_backend as backend
+    monkeypatch.setattr(backend, 'rootless_package', True)
+    service = Mock()
+    monkeypatch.setattr(backend.Plugin, 'updater', service)
+    plugin = backend.Plugin()
+
+    assert asyncio.run(plugin.get_plugin_update(True)) == {
+        'success': True, 'current': backend.plugin_version, 'update_available': False, 'manual_update': True,
+    }
+    assert asyncio.run(plugin.prepare_plugin_update(TARGET)) == {
+        'success': False, 'error': 'Install Decktation-rootless.zip from GitHub Releases to update.',
+    }
+    assert service.mock_calls == []
+
+
 @pytest.mark.parametrize('state,reason', [('recording', 'dictation'), ('transcribing', 'dictation'),
     ('loading', 'model'), ('changing', 'model'), ('draft', 'dictation'), ('sending', 'dictation'), ('idle', None)])
 def test_runtime_authoritative(monkeypatch, state, reason):

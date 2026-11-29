@@ -7,6 +7,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- Offer an optional `Decktation-rootless.zip` beside the regular GitHub release
+  ZIP. It uses the normal Decky user and relies on OS device permissions.
+- The local log identifies the backend user, the selected controller backend,
+  and the reader that received each controller transition.
+
 ## [0.3.29] - 2026-11-27
 
 ### Changed

@@ -1065,14 +1065,15 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
                     <PanelSection title={t("Updates")}>
                         <PanelSectionRow><div>{t("Version {version}", {version: updateInfo?.current || pluginVersion})}</div></PanelSectionRow>
                         <PanelSectionRow><div role="status">{updateError || (updateInfo?.success ?
-                            updateInfo.update_available ? t("Update available: {version}", {version: updateInfo.version}) : t("Up to date") : t("Checking for updates..."))}</div></PanelSectionRow>
+                            updateInfo.manual_update ? t("Install Decktation-rootless.zip from GitHub Releases to update.")
+                                : updateInfo.update_available ? t("Update available: {version}", {version: updateInfo.version}) : t("Up to date") : t("Checking for updates..."))}</div></PanelSectionRow>
                         {updateInfo?.success && updateInfo.update_available && <>
                             <PanelSectionRow><div>{updateInfo.current} → {updateInfo.version}</div></PanelSectionRow>
                             <PanelSectionRow><div ref={updateActionRowRef}><ButtonItem layout="below" disabled={updateBusy} onClick={startUpdate}>
                                 {updatePhase === "preparing" ? t("Preparing update...") : updatePhase === "waiting" ? t("Waiting for Decky confirmation...") : t("Update to {version}", {version: updateInfo.version})}
                             </ButtonItem></div></PanelSectionRow>
                         </>}
-                        <PanelSectionRow><div ref={updateInfo?.update_available ? undefined : updateActionRowRef}><ButtonItem layout="below" disabled={checkingUpdate || updatePhase !== "idle"} onClick={() => { void checkUpdate(true); }}>{t("Check again")}</ButtonItem></div></PanelSectionRow>
+                        {!updateInfo?.manual_update && <PanelSectionRow><div ref={updateInfo?.update_available ? undefined : updateActionRowRef}><ButtonItem layout="below" disabled={checkingUpdate || updatePhase !== "idle"} onClick={() => { void checkUpdate(true); }}>{t("Check again")}</ButtonItem></div></PanelSectionRow>}
                     </PanelSection>
 
                 </>}
