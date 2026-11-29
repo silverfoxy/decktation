@@ -513,6 +513,7 @@ def main():
             raw_keys = [hex(code) for code in sorted(getattr(device, 'keys', set()))
                         if code in getattr(device, 'key_buttons', {})]
             print(f"Controller input: path={path} type={details[path]['controller_type']} "
+                  f"backend={details[path]['input_backend']} "
                   f"changed={changed} held={[name for name, down in states.items() if down]} "
                   f"evdev_keys={raw_keys}", flush=True)
             for name, pressed in changed.items():

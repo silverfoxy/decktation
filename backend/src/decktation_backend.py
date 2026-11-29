@@ -1,6 +1,7 @@
 import os
 import sys
 import json
+import pwd
 import re
 import uuid
 import asyncio
@@ -583,9 +584,10 @@ class Plugin:
                 logger.error(f"Controller listener script not found: {listener_script}")
                 return False
 
+            controller_backend = _read_button_config()["controllerBackend"]
             logger.info(
-                "Starting controller listener as "
-                f"uid={os.geteuid()} gid={os.getegid()} groups={os.getgroups()}"
+                "Starting controller listener: backend=%s uid=%s gid=%s groups=%s",
+                controller_backend, os.geteuid(), os.getegid(), os.getgroups(),
             )
 
             # Start the listener as a subprocess using system Python
@@ -608,7 +610,7 @@ class Plugin:
                     **os.environ,
                     "DECKTATION_CONFIG_DIR": CONFIG_DIR,
                     "DECKTATION_CONTROLLER_IPC_DIR": CONTROLLER_IPC_DIR,
-                    "DECKTATION_CONTROLLER_BACKEND": _read_button_config().get("controllerBackend", "legacy"),
+                    "DECKTATION_CONTROLLER_BACKEND": controller_backend,
                 },
             )
             logger.info(f"Started controller listener (PID {Plugin.listener_process.pid})")
@@ -818,7 +820,15 @@ class Plugin:
     async def _main(self):
         """Initialize the plugin"""
         try:
-            logger.info("Initializing Decktation plugin: version=%s", plugin_version)
+            uid = os.geteuid()
+            try:
+                user = pwd.getpwuid(uid).pw_name
+            except KeyError:
+                user = "unknown"
+            logger.info(
+                "Initializing Decktation plugin: version=%s user=%s uid=%s gid=%s",
+                plugin_version, user, uid, os.getegid(),
+            )
             try:
                 await asyncio.to_thread(cleanup_stale)
             except Exception as error:
