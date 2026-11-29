@@ -124,6 +124,8 @@
   "Type text as keystrokes": "Вводить текст нажатием клавиш",
   "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "Для игр, блокирующих вставку, например Old School RuneScape. Медленнее; только раскладка США и ASCII.",
   "Could not update text insertion mode": "Не удалось изменить режим ввода текста",
+  "Keyboard backend": "Механизм ввода с клавиатуры",
+  "Could not update keyboard backend": "Не удалось изменить механизм ввода с клавиатуры",
   "Press Enter yourself": "Нажать Enter самостоятельно",
   "Type into chat without submitting": "Ввести в чат без отправки",
   "Send": "Отправить",

@@ -124,6 +124,8 @@
   "Type text as keystrokes": "テキストをキー入力として送信",
   "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "Old School RuneScape など、貼り付けを禁止するゲーム向け。低速・米国キーボード配列と ASCII のみ。",
   "Could not update text insertion mode": "テキスト入力方式を変更できませんでした",
+  "Keyboard backend": "キーボードバックエンド",
+  "Could not update keyboard backend": "キーボードバックエンドを変更できませんでした",
   "Press Enter yourself": "Enterを自分で押す",
   "Type into chat without submitting": "送信せずにチャットへ入力",
   "Send": "送信",

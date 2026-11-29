@@ -124,6 +124,8 @@
   "Type text as keystrokes": "Saisir le texte touche par touche",
   "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "Pour les jeux qui bloquent le collage, comme Old School RuneScape. Plus lent ; clavier américain et ASCII uniquement.",
   "Could not update text insertion mode": "Impossible de modifier le mode de saisie du texte",
+  "Keyboard backend": "Moteur de saisie clavier",
+  "Could not update keyboard backend": "Impossible de changer le moteur de saisie clavier",
   "Press Enter yourself": "Appuyer sur Entrée soi-même",
   "Type into chat without submitting": "Écrire dans le chat sans envoyer",
   "Send": "Envoyer",
