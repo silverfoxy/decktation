@@ -17,8 +17,8 @@
     "versions": [
       {
         "name": "Latest",
-        "hash": "1ac081712eb2f7e82f745ee46218c954deef416706eacf75010f849f72fd126b",
-        "artifact": "https://github.com/silverfoxy/decktation/releases/download/master-c3ab1376771b8ddea967e4098709d0029a4a18c3/decktation.zip"
+        "hash": "89161f8df174232fe0254f19626c5c42a9295d7ed5cb8c68c6d6ea5c593eec27",
+        "artifact": "https://github.com/silverfoxy/decktation/releases/download/master-92b8a08891d8283a24fe8024fb31debb40431814/decktation.zip"
       },
       {
         "name": "0.3.29",
