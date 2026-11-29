@@ -12226,6 +12226,10 @@
             profile && tab === "sending" && React__default["default"].createElement(deckyFrontendLib.Focusable, { className: "keywords", "flow-children": "column" },
                 React__default["default"].createElement("h2", null, t("Sending")),
                 React__default["default"].createElement(deckyFrontendLib.Focusable, { className: "inline", "flow-children": "row", "data-nav-row": true },
+                    React__default["default"].createElement("span", null, t("Spoken channel language")),
+                    React__default["default"].createElement(deckyFrontendLib.Dropdown, { menuLabel: t("Spoken channel language"), disabled: disabled, rgOptions: [{ data: "auto", label: t("Follow transcription language") }, ...spokenLanguages], selectedOption: triggerLanguage, onChange: option => update({ ...profile, channel_trigger_language: String(option.data) }) })),
+                effectiveLanguage === "auto" && React__default["default"].createElement("p", { className: "hint" }, t("Choose a spoken channel language here when using Auto Detect.")),
+                React__default["default"].createElement(deckyFrontendLib.Focusable, { className: "inline", "flow-children": "row", "data-nav-row": true },
                     React__default["default"].createElement("span", null, t("Submit chat with")),
                     React__default["default"].createElement(deckyFrontendLib.Dropdown, { menuLabel: t("Submit chat with"), disabled: disabled, selectedOption: profile.chat_send_key === null ? "none" : profile.chat_send_key || "enter", rgOptions: [{ data: "enter", label: t("Enter") }, { data: "controller_a", label: t("Controller A") }, { data: "none", label: t("Do not submit") }], onChange: option => update({ ...profile, chat_send_key: option.data === "none" ? null : option.data }) })),
                 React__default["default"].createElement("p", { className: "hint" }, t("Applies to this profile. Manual send still leaves chat unsent.")),
@@ -12282,14 +12286,11 @@
                             React__default["default"].createElement(deckyFrontendLib.DialogButton, { className: "editor-button", disabled: disabled || profile.default_channel === selected, onClick: () => update({ ...profile, default_channel: selected }) },
                                 profile.default_channel === selected ? "★ " : "☆ ",
                                 t("Use as default channel"))),
-                        React__default["default"].createElement(deckyFrontendLib.Focusable, { className: "inline", "flow-children": "row", "data-nav-row": true },
-                            React__default["default"].createElement("span", null, t("Spoken channel language")),
-                            React__default["default"].createElement(deckyFrontendLib.Dropdown, { menuLabel: t("Spoken channel language"), disabled: disabled, rgOptions: [{ data: "auto", label: t("Follow transcription language") }, ...spokenLanguages], selectedOption: triggerLanguage, onChange: option => update({ ...profile, channel_trigger_language: String(option.data) }) })),
-                        effectiveLanguage === "auto" && React__default["default"].createElement("p", { className: "hint" }, t("Choose a spoken channel language here when using Auto Detect.")),
                         React__default["default"].createElement("div", { className: "trigger-section" },
                             React__default["default"].createElement("h2", null, t("Additional spoken triggers")),
-                            builtInTriggers.length > 0 && React__default["default"].createElement("p", { className: "hint" }, t("Built-in triggers: {triggers}", { triggers: builtInTriggers.join(" · ") })),
-                            React__default["default"].createElement("p", { className: "hint" }, t("Say a trigger before your message to select this channel. Built-in language triggers remain available.")),
+                            React__default["default"].createElement("p", { className: "hint" }, builtInTriggers.length
+                                ? t("Built-in triggers: {triggers}", { triggers: builtInTriggers.join(" · ") })
+                                : t("Say a trigger before your message to select this channel. Built-in language triggers remain available.")),
                             React__default["default"].createElement(deckyFrontendLib.Focusable, { className: "chips", "flow-children": "row", "data-nav-row": true }, aliases.map(phrase => React__default["default"].createElement(deckyFrontendLib.DialogButton, { className: "editor-button", key: phrase, disabled: disabled, onClick: () => {
                                     const next = { ...profile.channel_triggers };
                                     delete next[phrase];

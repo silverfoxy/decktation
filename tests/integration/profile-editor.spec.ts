@@ -30,15 +30,19 @@ test('fullscreen profile editor saves vocabulary and spoken channel triggers', a
 
 test('spoken channel language shows localized triggers and persists per profile', async ({ page, harness }) => {
   await openEditor(page);
-  await page.getByRole('button', { name: /^guild /i }).click();
+  const sending = page.getByRole('button', { name: 'Sending', exact: true });
+  await sending.click();
   const language = page.getByLabel('Spoken channel language');
   await expect(language).toHaveValue('auto');
   await language.selectOption('ru');
+  await page.getByRole('button', { name: 'Channels', exact: true }).click();
+  await page.getByRole('button', { name: /^guild /i }).click();
   await expect(page.getByText(/^Built-in triggers:/)).toContainText('гильдия');
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Saved');
   expect((await harness.rpc('get_profile_editor', ['wow'])).profile.channel_trigger_language).toBe('ru');
   await page.getByLabel('Game profile').selectOption('guildwars2');
+  await sending.click();
   await expect(language).toHaveValue('auto');
 });
 

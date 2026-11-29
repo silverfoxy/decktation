@@ -777,7 +777,7 @@ class WoWVoiceChat:
         )
         text = text.strip()
         language = self.preset.get("channel_trigger_language", "auto")
-        if language == "auto":
+        if not isinstance(language, str) or language == "auto":
             language = None if self.model_size in PARAKEET_MODELS else self.transcription_language
         triggers = {**self.channel_triggers, **self.localized_channel_triggers.get(language, {})}
         triggers.update({
