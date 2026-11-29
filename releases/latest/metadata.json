@@ -1,8 +1,8 @@
 {
   "plugin": "Decktation",
   "channel": "release-latest",
-  "ref": "v0.3.29",
-  "commit": "a46d4bc3f8d8a395b96472cc59343058a9f917de",
-  "zip_url": "https://github.com/silverfoxy/decktation/releases/download/v0.3.29/Decktation.zip",
-  "generated_at": "2026-11-28T02:48:59Z"
+  "ref": "v0.3.30",
+  "commit": "7f10f699a75f21dba36025d9a600ea0f6567b59e",
+  "zip_url": "https://github.com/silverfoxy/decktation/releases/download/v0.3.30/Decktation.zip",
+  "generated_at": "2026-11-29T16:20:50Z"
 }
