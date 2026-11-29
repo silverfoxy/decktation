@@ -2,6 +2,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import zipfile
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -38,20 +39,47 @@ def test_publisher_uses_build_sha_instead_of_workflow_run_master_sha(tmp_path, m
     assert 'GITHUB_SHA:' not in workflow
 
 
-def test_trusted_publisher_uploads_one_canonical_release_asset(tmp_path):
+def test_trusted_publisher_uploads_regular_and_rootless_release_assets(tmp_path):
     workflow = (REPO / '.github/workflows/publish.yml').read_text()
-    step = workflow.split('- name: Name the public release download', 1)[1].split('- name:', 1)[0]
-    command = step.split('run: ', 1)[1].strip()
+    step = workflow.split('- name: Prepare regular and rootless release archives', 1)[1].split('- name:', 1)[0]
+    command = step.split('run: |', 1)[1]
+    scripts = tmp_path / 'scripts'
+    scripts.mkdir()
+    (scripts / 'package-rootless.py').write_bytes((REPO / 'scripts/package-rootless.py').read_bytes())
     output = tmp_path / 'build-output'
     output.mkdir()
-    (output / 'decktation.zip').write_bytes(b'installable plugin')
+    manifest = {'name': 'Decktation', 'version': '0.3.30', 'flags': ['root', 'debug']}
+    executable = zipfile.ZipInfo('decktation/bin/whisper-server')
+    executable.external_attr = 0o100755 << 16
+    executable.compress_type = zipfile.ZIP_DEFLATED
+    with zipfile.ZipFile(output / 'decktation.zip', 'w') as package:
+        package.writestr('decktation/plugin.json', json.dumps(manifest))
+        package.writestr(executable, b'installable runtime')
+    original = (output / 'decktation.zip').read_bytes()
     subprocess.run(['bash', '-c', command], cwd=tmp_path, check=True)
-    assert (output / 'Decktation.zip').read_bytes() == b'installable plugin'
-    assert (output / 'decktation.zip').read_bytes() == b'installable plugin'
-    upload = workflow.split('- name: Upload release archive', 1)[1].split('  publish-pr:', 1)[0]
+    assert (output / 'Decktation.zip').read_bytes() == original
+    assert (output / 'decktation.zip').read_bytes() == original
+    with zipfile.ZipFile(output / 'Decktation-rootless.zip') as rootless:
+        assert rootless.namelist() == ['decktation/plugin.json', executable.filename]
+        assert json.loads(rootless.read('decktation/plugin.json')) == dict(manifest, flags=['debug'])
+        assert rootless.read(executable.filename) == b'installable runtime'
+        assert rootless.getinfo(executable.filename).external_attr == executable.external_attr
+    upload = workflow.split('- name: Upload release archives', 1)[1].split('  publish-pr:', 1)[0]
     assert 'build-output/Decktation.zip' in upload
+    assert 'build-output/Decktation-rootless.zip' in upload
     assert 'build-output/decktation.zip' not in upload
-    assert 'files: build-output/Decktation.zip' in upload
+
+
+def test_rootless_packager_rejects_a_rootless_source(tmp_path):
+    source = tmp_path / 'Decktation.zip'
+    destination = tmp_path / 'Decktation-rootless.zip'
+    with zipfile.ZipFile(source, 'w') as package:
+        package.writestr('decktation/plugin.json', json.dumps({'name': 'Decktation', 'flags': []}))
+    result = subprocess.run(['python3', str(REPO / 'scripts/package-rootless.py'), str(source), str(destination)],
+                            capture_output=True, text=True)
+    assert result.returncode != 0
+    assert 'Expected the regular Decktation package with the root flag' in result.stderr
+    assert not destination.exists()
 
 
 def test_publisher_refreshes_testing_catalog_after_branch_package_is_written():

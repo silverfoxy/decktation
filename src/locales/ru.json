@@ -150,6 +150,7 @@
   "Update available: {version}": "Доступно обновление: {version}",
   "Up to date": "Последняя версия",
   "Checking for updates...": "Проверка обновлений...",
+  "Install Decktation-rootless.zip from GitHub Releases to update.": "Для обновления установите Decktation-rootless.zip из раздела релизов GitHub.",
   "Check again": "Проверить снова",
   "Check for updates": "Проверить обновления",
   "Decktation update available": "Доступно обновление Decktation",

@@ -1,12 +1,14 @@
 import os
 import sys
 import json
+import pwd
 import re
 import uuid
 import asyncio
 import traceback
 import threading
 import subprocess
+import tempfile
 import time
 import shutil
 from pathlib import Path
@@ -75,9 +77,13 @@ sys.path.insert(0, plugin_path)
 telemetry_available = False
 telemetry_upload_controller_report = None
 plugin_version = "unknown"
+rootless_package = False
 try:
     with open(os.path.join(plugin_path, "plugin.json")) as version_file:
-        plugin_version = json.load(version_file).get("version", "unknown")
+        manifest = json.load(version_file)
+        plugin_version = manifest.get("version", "unknown")
+        flags = manifest.get("flags")
+        rootless_package = isinstance(flags, list) and "root" not in flags
 except (OSError, ValueError, AttributeError):
     logger.warning("updater: installed version unavailable")
 try:
@@ -155,14 +161,16 @@ except ImportError as e:
     if telemetry_is_enabled():
         telemetry_capture_error("voice_service.import_failed", e)
 
-# File paths for subprocess communication
-STATE_FILE = "/tmp/decktation_l5"
-PREVIEW_FILE = "/tmp/decktation_button_preview"
-PID_FILE = "/tmp/decktation_listener.pid"
-CONTROLLER_TYPE_FILE = "/tmp/decktation_controller_type"
-HAPTIC_SOURCE_FILE = "/tmp/decktation_haptic_source.json"
-RECENT_SOURCE_FILE = "/tmp/decktation_recent_controller.json"
-CONTROLLER_STATUS_FILE = "/tmp/decktation_controller_status"
+# Keep rootless controller IPC separate from files left by a root-run install.
+_controller_ipc = tempfile.TemporaryDirectory(prefix="decktation-controller-") if os.geteuid() else None
+CONTROLLER_IPC_DIR = _controller_ipc.name if _controller_ipc else "/tmp"
+STATE_FILE = os.path.join(CONTROLLER_IPC_DIR, "decktation_l5")
+PREVIEW_FILE = os.path.join(CONTROLLER_IPC_DIR, "decktation_button_preview")
+PID_FILE = os.path.join(CONTROLLER_IPC_DIR, "decktation_listener.pid")
+CONTROLLER_TYPE_FILE = os.path.join(CONTROLLER_IPC_DIR, "decktation_controller_type")
+HAPTIC_SOURCE_FILE = os.path.join(CONTROLLER_IPC_DIR, "decktation_haptic_source.json")
+RECENT_SOURCE_FILE = os.path.join(CONTROLLER_IPC_DIR, "decktation_recent_controller.json")
+CONTROLLER_STATUS_FILE = os.path.join(CONTROLLER_IPC_DIR, "decktation_controller_status")
 # Decktation owns this socket and never modifies a system ydotool service.
 YDOTOOL_SOCKET = "/tmp/decktation-ydotool.sock"
 
@@ -597,9 +605,10 @@ class Plugin:
                 logger.error(f"Controller listener script not found: {listener_script}")
                 return False
 
+            controller_backend = _read_button_config()["controllerBackend"]
             logger.info(
-                "Starting controller listener as "
-                f"uid={os.geteuid()} gid={os.getegid()} groups={os.getgroups()}"
+                "Starting controller listener: backend=%s uid=%s gid=%s groups=%s",
+                controller_backend, os.geteuid(), os.getegid(), os.getgroups(),
             )
 
             # Start the listener as a subprocess using system Python
@@ -621,7 +630,8 @@ class Plugin:
                 env={
                     **os.environ,
                     "DECKTATION_CONFIG_DIR": CONFIG_DIR,
-                    "DECKTATION_CONTROLLER_BACKEND": _read_button_config().get("controllerBackend", "legacy"),
+                    "DECKTATION_CONTROLLER_IPC_DIR": CONTROLLER_IPC_DIR,
+                    "DECKTATION_CONTROLLER_BACKEND": controller_backend,
                 },
             )
             logger.info(f"Started controller listener (PID {Plugin.listener_process.pid})")
@@ -839,7 +849,15 @@ class Plugin:
     async def _main(self):
         """Initialize the plugin"""
         try:
-            logger.info("Initializing Decktation plugin: version=%s", plugin_version)
+            uid = os.geteuid()
+            try:
+                user = pwd.getpwuid(uid).pw_name
+            except KeyError:
+                user = "unknown"
+            logger.info(
+                "Initializing Decktation plugin: version=%s user=%s uid=%s gid=%s",
+                plugin_version, user, uid, os.getegid(),
+            )
             try:
                 await asyncio.to_thread(cleanup_stale)
             except Exception as error:
@@ -1877,9 +1895,13 @@ class Plugin:
     async def get_plugin_update(self, force: bool = False):
         if not isinstance(force, bool):
             return {"success": False, "error": "Could not check for updates."}
+        if rootless_package:
+            return {"success": True, "current": plugin_version, "update_available": False, "manual_update": True}
         return await asyncio.to_thread(Plugin.updater.check, force)
 
     async def prepare_plugin_update(self, version: str):
+        if rootless_package:
+            return {"success": False, "error": "Install Decktation-rootless.zip from GitHub Releases to update."}
         if Plugin.update_preparing:
             return {"success": False, "error": "An update is already being prepared."}
         if not isinstance(version, str):

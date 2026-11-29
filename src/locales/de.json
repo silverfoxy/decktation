@@ -150,6 +150,7 @@
   "Update available: {version}": "Update verfügbar: {version}",
   "Up to date": "Aktuell",
   "Checking for updates...": "Updates werden gesucht...",
+  "Install Decktation-rootless.zip from GitHub Releases to update.": "Installiere zum Aktualisieren Decktation-rootless.zip aus den GitHub-Releases.",
   "Check again": "Erneut prüfen",
   "Check for updates": "Nach Updates suchen",
   "Decktation update available": "Decktation-Update verfügbar",

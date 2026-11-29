@@ -14,6 +14,12 @@ In Decky Settings, choose **Install Plugin from URL** and paste the short URL ab
 
 Do not use GitHub’s automatically generated **Source code (zip)** or **Source code (tar.gz)** archives. They are not installable Decktation packages and do not contain the bundled dependencies. Do not extract the packaged plugin ZIP or copy its contents into Decky’s plugin directory.
 
+## Optional rootless build
+
+Download **Decktation-rootless.zip** from the [GitHub release assets](https://github.com/silverfoxy/decktation/releases/latest). This build runs as the normal Decky user and requires the OS to grant that user access to the controller and virtual keyboard devices. Steam Deck Gaming Mode has been tested. Permissions on other handhelds and controllers vary.
+
+When replacing an existing installation, save the download as `Decktation.zip` before using **Install Plugin from ZIP** so Decky identifies and unloads the installed plugin. Both variants share the same plugin settings and downloaded models. To update the rootless variant, manually install the newer rootless ZIP. To switch back, install the [regular ZIP](https://decktation.com/Decktation.zip). The regular store catalog offers the root-enabled variant.
+
 ## Updating Decktation
 
 Decktation automatically checks for newer stable releases when you open the plugin. It does not install an update until you choose it and confirm Decky's installation prompt.
