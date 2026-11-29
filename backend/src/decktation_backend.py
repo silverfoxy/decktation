@@ -197,6 +197,7 @@ DEFAULT_BUTTON_CONFIG = {
     "manualSend": False,
     "typeAsKeys": False,
     "textInsertionMode": "paste",
+    "keyboardBackend": "xtest",
     "rememberLastChannel": False,
     "lastChannel": None,
     "shareDiagnostics": False,
@@ -284,6 +285,8 @@ def _read_button_config():
     if type(config["textInsertionMode"]) is not str or config["textInsertionMode"] not in {"paste", "ydotool"}:
         config["textInsertionMode"] = "paste"
     config["typeAsKeys"] = config["textInsertionMode"] != "paste"
+    if config["keyboardBackend"] not in ("xtest", "ydotool"):
+        config["keyboardBackend"] = DEFAULT_BUTTON_CONFIG["keyboardBackend"]
     config["transcriptionLanguage"] = _normalize_transcription_language(
         config.get("transcriptionLanguage")
     )
@@ -306,6 +309,8 @@ def _write_button_config(config):
     if type(normalized_config.get("textInsertionMode")) is not str or normalized_config["textInsertionMode"] not in {"paste", "ydotool"}:
         raise ValueError("Unsupported text insertion mode")
     normalized_config["typeAsKeys"] = normalized_config["textInsertionMode"] != "paste"
+    if normalized_config["keyboardBackend"] not in ("xtest", "ydotool"):
+        raise ValueError("Unsupported keyboard backend")
     normalized_config["transcriptionLanguage"] = _normalize_transcription_language(
         normalized_config.get("transcriptionLanguage")
     )
@@ -476,7 +481,8 @@ class Plugin:
             if enabled:
                 keyboard_running = (Plugin.ydotoold_ready and Plugin.ydotoold_process and
                                     Plugin.ydotoold_process.poll() is None)
-                if not keyboard_running and not Plugin.start_ydotoold():
+                needs_ydotool = _read_button_config()["keyboardBackend"] == "ydotool"
+                if needs_ydotool and not keyboard_running and not Plugin.start_ydotoold():
                     error = "Keyboard helper unavailable. Reload or reinstall Decktation."
                 elif not Plugin._listener_running() and not Plugin.start_controller_listener():
                     error = "Controller listener unavailable."
@@ -913,6 +919,7 @@ class Plugin:
                 manual_send=manual_send,
                 type_as_keys=saved_config.get("typeAsKeys", False) is True,
                 text_insertion_mode=saved_config["textInsertionMode"],
+                keyboard_backend=saved_config["keyboardBackend"],
                 remember_last_channel=remember_last_channel,
                 last_channel=last_channel,
                 channel_rememberer=Plugin._remember_channel,
@@ -1430,7 +1437,7 @@ class Plugin:
             return {"success": False, "error": str(e)}
 
     async def set_text_insertion_mode(self, mode: str):
-        """Select a single insertion backend for the next transcription."""
+        """Choose how the selected keyboard backend inserts the next message."""
         if type(mode) is not str or mode not in {"paste", "ydotool"}:
             return {"success": False, "error": "Unsupported text insertion mode"}
         try:
@@ -1446,6 +1453,39 @@ class Plugin:
         except Exception as e:
             logger.error("Error setting text insertion mode: %s", type(e).__name__)
             return {"success": False, "error": str(e)}
+
+    async def set_keyboard_backend(self, backend: str):
+        """Switch the global keyboard backend between dictations."""
+        if backend not in ("xtest", "ydotool"):
+            return {"success": False, "error": "Unsupported keyboard backend"}
+
+        try:
+            async with Plugin.enable_transition_lock:
+                with Plugin.controller_lock:
+                    config = _read_button_config()
+                    service = Plugin.voice_service
+                    if service and (service.is_recording or service.is_transcribing or service.pending_snapshot()):
+                        return {"success": False, "error": "Finish recording or the pending draft before changing the keyboard backend."}
+                    started = (Plugin.controller_enabled and backend == "ydotool"
+                               and not Plugin.ydotoold_ready)
+                    if started and not Plugin.start_ydotoold():
+                        return {"success": False, "error": "Could not start the ydotool keyboard helper."}
+                    config["keyboardBackend"] = backend
+                    try:
+                        _write_button_config(config)
+                    except Exception:
+                        if started:
+                            Plugin.stop_ydotoold()
+                        raise
+                    if service:
+                        service.keyboard_backend = backend
+                    if backend == "xtest" and Plugin.ydotoold_process is not None:
+                        Plugin.stop_ydotoold()
+                    logger.info("Keyboard backend set to %s", backend)
+                    return {"success": True}
+        except Exception as error:
+            logger.error("Error switching keyboard backend: %s", type(error).__name__)
+            return {"success": False, "error": str(error)}
 
     @staticmethod
     def _remember_channel(channel):
@@ -2002,7 +2042,8 @@ class Plugin:
                 "pending_text": Plugin.voice_service.pending_text or "" if Plugin.voice_service else "",
                 "pending_delay": max(0, draft["deadline"] - time.time()) if draft and draft.get("deadline") else 0,
                 "confirm_mode": Plugin.voice_service.confirm_delay > 0 if Plugin.voice_service else False,
-                "input_ready": Plugin.ydotoold_ready,
+                "input_ready": (getattr(Plugin.voice_service, "keyboard_backend", None) == "xtest"
+                                or Plugin.ydotoold_ready),
             }
         except Exception as e:
             logger.error(f"Error getting status: {traceback.format_exc()}")

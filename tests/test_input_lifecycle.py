@@ -49,19 +49,23 @@ def runtime(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("saved_enabled", [None, False, True])
-def test_reload_respects_saved_enable_setting(runtime, saved_enabled):
+@pytest.mark.parametrize("keyboard_backend", ["xtest", "ydotool"])
+def test_reload_respects_saved_enable_setting(runtime, saved_enabled, keyboard_backend):
     plugin, popen = runtime
+    config = {"keyboardBackend": keyboard_backend}
     if saved_enabled is not None:
-        backend._write_button_config({"enabled": saved_enabled})
+        config["enabled"] = saved_enabled
+    backend._write_button_config(config)
     asyncio.run(plugin._main())
 
     assert plugin.voice_service is not None
     assert plugin.controller_enabled is bool(saved_enabled)
-    assert popen.call_count == (2 if saved_enabled else 0)
+    assert popen.call_count == (1 + (keyboard_backend == "ydotool") if saved_enabled else 0)
 
 
 def test_toggle_releases_and_restarts_both_input_processes(runtime):
     plugin, popen = runtime
+    backend._write_button_config({"keyboardBackend": "ydotool"})
 
     async def toggle():
         assert (await plugin.set_enabled(True))["success"]
@@ -101,6 +105,7 @@ def test_toggle_releases_and_restarts_both_input_processes(runtime):
 
 def test_listener_start_failure_stops_keyboard_and_allows_retry(runtime):
     plugin, popen = runtime
+    backend._write_button_config({"keyboardBackend": "ydotool"})
     listener_script = Path(backend.plugin_path) / "bin" / "controller_listener.py"
     listener_script.unlink()
 

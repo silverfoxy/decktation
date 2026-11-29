@@ -127,6 +127,8 @@ def test_editor_rejects_unknown_submission_input(editor, tmp_path):
 
 
 def test_legacy_editor_save_preserves_forever_submission(editor):
+    assert asyncio.run(editor.save_profile_editor(
+        "wow_forever", {**profile(), "chat_send_key": "controller_a"}))["success"]
     assert asyncio.run(editor.save_profile_editor("wow_forever", profile()))["success"]
     presets = backend._load_game_presets()
     assert presets["wow_forever"]["chat_send_key"] == "controller_a"

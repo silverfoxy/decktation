@@ -252,6 +252,8 @@
       "Type text as keystrokes": "Type text as keystrokes",
       "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.",
       "Could not update text insertion mode": "Could not update text insertion mode",
+      "Keyboard backend": "Keyboard backend",
+      "Could not update keyboard backend": "Could not update keyboard backend",
       "Text insertion": "Text insertion",
       "Paste (default)": "Paste (default)",
       "Press Enter yourself": "Press Enter yourself",
@@ -12684,6 +12686,7 @@
     const sendArmedDraftRpc = callable("send_armed_draft");
     const setManualSendRpc = callable("set_manual_send");
     const setTextInsertionModeRpc = callable("set_text_insertion_mode");
+    const setKeyboardBackendRpc = callable("set_keyboard_backend");
     const setRememberLastChannelRpc = callable("set_remember_last_channel");
     const setShareDiagnosticsRpc = callable("set_share_diagnostics");
     const setRecordingIndicatorRpc = callable("set_recording_indicator");
@@ -13021,6 +13024,7 @@
         }, []);
         const [manualSend, setManualSend] = React.useState(false);
         const [textInsertionMode, setTextInsertionMode] = React.useState("paste");
+        const [keyboardBackend, setKeyboardBackend] = React.useState("xtest");
         const [rememberLastChannel, setRememberLastChannel] = React.useState(false);
         const [shareDiagnostics, setShareDiagnostics] = React.useState(false);
         const [controllerBackend, setControllerBackend] = React.useState("legacy");
@@ -13197,6 +13201,7 @@
                             setManualSend(config.manualSend);
                         }
                         setTextInsertionMode(config.textInsertionMode || (config.typeAsKeys === true ? "ydotool" : "paste"));
+                        setKeyboardBackend(config.keyboardBackend || "xtest");
                         if (config.rememberLastChannel !== undefined) {
                             setRememberLastChannel(config.rememberLastChannel);
                         }
@@ -13814,6 +13819,22 @@
                                         }
                                         else
                                             setRpcError(result.error || t("Could not update text insertion mode"));
+                                    }
+                                    catch (error) {
+                                        setRpcError(String(error));
+                                    }
+                                } })),
+                        React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
+                            React__default["default"].createElement(deckyFrontendLib.DropdownItem, { label: t("Keyboard backend"), menuLabel: t("Keyboard backend"), rgOptions: [{ data: "xtest", label: "XTEST (X11)" }, { data: "ydotool", label: "ydotool" }], selectedOption: keyboardBackend, onChange: async (option) => {
+                                    try {
+                                        const next = String(option.data);
+                                        const result = await setKeyboardBackendRpc(next);
+                                        if (result.success) {
+                                            setKeyboardBackend(next);
+                                            setRpcError("");
+                                        }
+                                        else
+                                            setRpcError(result.error || t("Could not update keyboard backend"));
                                     }
                                     catch (error) {
                                         setRpcError(String(error));

@@ -37,6 +37,7 @@ class VoiceFixture:
         self.manual_send = False
         self.type_as_keys = False
         self.text_insertion_mode = 'paste'
+        self.keyboard_backend = 'xtest'
         self.inference_device = 'fixture'
         self.pending_text = ''
         self.confirm_delay = 0
@@ -80,7 +81,7 @@ class Runtime:
     }
     # UI-only unrelated native/network services; never masquerade as capture RPCs.
     UI_RPC = {'get_plugin_update': 1, 'set_overlay_transcribing_label': 1, 'load_model': 0,
-              'set_type_as_keys': 1, 'set_text_insertion_mode': 1}
+              'set_type_as_keys': 1, 'set_text_insertion_mode': 1, 'set_keyboard_backend': 1}
 
     def __init__(self):
         self.lock = threading.RLock()
@@ -133,6 +134,8 @@ class Runtime:
             self.backend = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(self.backend)
             self.plugin = self.backend.Plugin
+            self.plugin.ydotoold_ready = False
+            self.plugin.start_ydotoold = staticmethod(lambda: True)
             self.plugin.voice_service = VoiceFixture(self.counts)
             self.plugin.controller_enabled = True
             self.backend._write_button_config({'enabled': True})

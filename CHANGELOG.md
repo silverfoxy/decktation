@@ -14,6 +14,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   phrase across languages. A per-profile language selection narrows the match.
 - Recognized Russian channel phrases can now be remembered for subsequent
   unprefixed messages in the WoW profile.
+- Add a global keyboard backend setting beside Paste and Type. XTEST is the
+  default and sends keys through X11 or XWayland. Choose ydotool for the virtual
+  keyboard. WoW Forever defaults to Enter for chat submission.
 
 ## [0.3.30] - 2026-11-29
 

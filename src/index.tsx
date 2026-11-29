@@ -86,6 +86,7 @@ const sendArmedDraftRpc = callable<[draftId: string], RpcResponse>("send_armed_d
 type PendingDraft = { id: string; text: string; destination: string; action: string; mode: string; error: string; sending: boolean; manual: boolean };
 const setManualSendRpc = callable<[enabled: boolean], RpcResponse>("set_manual_send");
 const setTextInsertionModeRpc = callable<[mode: string], RpcResponse>("set_text_insertion_mode");
+const setKeyboardBackendRpc = callable<[backend: string], RpcResponse>("set_keyboard_backend");
 const setRememberLastChannelRpc = callable<[enabled: boolean], RpcResponse>("set_remember_last_channel");
 const setShareDiagnosticsRpc = callable<[enabled: boolean], RpcResponse>("set_share_diagnostics");
 const setRecordingIndicatorRpc = callable<[mode: string], RpcResponse>("set_recording_indicator");
@@ -433,6 +434,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 	}, []);
 	const [manualSend, setManualSend] = useState<boolean>(false);
 	const [textInsertionMode, setTextInsertionMode] = useState<string>("paste");
+	const [keyboardBackend, setKeyboardBackend] = useState<string>("xtest");
 	const [rememberLastChannel, setRememberLastChannel] = useState<boolean>(false);
 	const [shareDiagnostics, setShareDiagnostics] = useState<boolean>(false);
 	const [controllerBackend, setControllerBackend] = useState<string>("legacy");
@@ -599,6 +601,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 						setManualSend(config.manualSend);
 					}
 					setTextInsertionMode(config.textInsertionMode || (config.typeAsKeys === true ? "ydotool" : "paste"));
+					setKeyboardBackend(config.keyboardBackend || "xtest");
 					if (config.rememberLastChannel !== undefined) {
 						setRememberLastChannel(config.rememberLastChannel);
 					}
@@ -1121,6 +1124,16 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 									const result = await setTextInsertionModeRpc(next);
 									if (result.success) { setTextInsertionMode(next); setRpcError(""); }
 									else setRpcError(result.error || t("Could not update text insertion mode"));
+								} catch (error) { setRpcError(String(error)); }
+							}} /></PanelSectionRow>
+						<PanelSectionRow><DropdownItem label={t("Keyboard backend")} menuLabel={t("Keyboard backend")}
+							rgOptions={[{data:"xtest",label:"XTEST (X11)"},{data:"ydotool",label:"ydotool"}]}
+							selectedOption={keyboardBackend} onChange={async (option) => {
+								try {
+									const next = String(option.data);
+									const result = await setKeyboardBackendRpc(next);
+									if (result.success) { setKeyboardBackend(next); setRpcError(""); }
+									else setRpcError(result.error || t("Could not update keyboard backend"));
 								} catch (error) { setRpcError(String(error)); }
 							}} /></PanelSectionRow>
 						{textInsertionMode === "ydotool" && <PanelSectionRow><div style={{ fontSize: '12px' }}>{t("Type requires an English (US) keyboard layout and ASCII text. Other text fails without sending.")}</div></PanelSectionRow>}

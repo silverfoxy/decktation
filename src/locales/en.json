@@ -124,6 +124,8 @@
   "Type text as keystrokes": "Type text as keystrokes",
   "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.": "For games that block paste, like Old School RuneScape. Slower; US keyboard layout and ASCII only.",
   "Could not update text insertion mode": "Could not update text insertion mode",
+  "Keyboard backend": "Keyboard backend",
+  "Could not update keyboard backend": "Could not update keyboard backend",
   "Text insertion": "Text insertion",
   "Paste (default)": "Paste (default)",
   "Press Enter yourself": "Press Enter yourself",

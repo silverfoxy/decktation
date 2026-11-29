@@ -17,7 +17,7 @@ RPC_METHODS = (
     'set_overlay_transcribing_label', 'set_recording_indicator', 'set_confirm_mode',
     'set_sending_mode', 'cancel_draft', 'arm_draft', 'set_review_context',
     'send_armed_draft', 'set_manual_send', 'set_type_as_keys',
-    'set_text_insertion_mode', 'set_remember_last_channel',
+    'set_text_insertion_mode', 'set_keyboard_backend', 'set_remember_last_channel',
     'set_spoken_punctuation', 'set_transcription_options', 'set_model_size',
     'cancel_model_download', 'get_presets', 'get_active_preset', 'set_active_preset',
     'get_profile_editor', 'save_profile_editor', 'create_profile', 'delete_profile', 'start_recording',

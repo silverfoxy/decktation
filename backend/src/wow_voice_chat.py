@@ -32,6 +32,33 @@ from controller_output import capture_output, open_output, press_a, press_b, Con
 from audio_runtime import ensure_audio_environment
 from clipboard_injection import temporary_clipboard
 from resident_whisper import ResidentWhisper, parakeet_command
+from xtest_keyboard import prepare_xtest_keyboard, XTestKeyboardError
+
+
+def _prepare_ydotool_keyboard(plugin_dir):
+    bundled = os.path.join(plugin_dir, "bin", "ydotool")
+    paths = (bundled, "/usr/bin/ydotool", "/usr/local/bin/ydotool")
+    ydotool = next((path for path in paths if os.path.exists(path)), None) or shutil.which("ydotool")
+    if not ydotool:
+        raise RuntimeError("ydotool not found")
+    env = os.environ.copy()
+    env["YDOTOOL_SOCKET"] = "/tmp/decktation-ydotool.sock"
+    key_actions = {
+        "enter": ["key", "28:1", "28:0"],
+        "paste": ["key", "29:1", "47:1", "47:0", "29:0"],
+    }
+
+    def send(action, text=None, delay=0, hold=0):
+        args = (["type", "-d", str(delay), "-H", str(hold), "-f", "-"]
+                if action == "type" else key_actions[action])
+        kwargs = {"input": text} if action == "type" else {}
+        result = subprocess.run(
+            [ydotool, *args], capture_output=True, text=True, env=env, **kwargs,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"ydotool {action} failed (exit {result.returncode})")
+
+    return send
 
 
 _AUDIO_CUE_PATTERN = re.compile(
@@ -272,7 +299,7 @@ class WoWVoiceChat:
     def type_as_keys(self, enabled):
         self.text_insertion_mode = "ydotool" if enabled else "paste"
 
-    def __init__(self, context_file="wow_context.json", sample_rate=44100, default_channel="say", lazy_load=False, test_mode=False, test_audio_file=None, preset=None, confirm_delay=0, manual_send=False, transcription_language=None, model_size="base", diagnostic_reporter=None, remember_last_channel=False, last_channel=None, channel_rememberer=None, recording_state_callback=None, review_mode=False, pending_callback=None, metric_reporter=None, spoken_punctuation=False, type_as_keys=False, text_insertion_mode=None):
+    def __init__(self, context_file="wow_context.json", sample_rate=44100, default_channel="say", lazy_load=False, test_mode=False, test_audio_file=None, preset=None, confirm_delay=0, manual_send=False, transcription_language=None, model_size="base", diagnostic_reporter=None, remember_last_channel=False, last_channel=None, channel_rememberer=None, recording_state_callback=None, review_mode=False, pending_callback=None, metric_reporter=None, spoken_punctuation=False, type_as_keys=False, text_insertion_mode=None, keyboard_backend="ydotool"):
         self.preset = preset or {}
         self.diagnostic_reporter = diagnostic_reporter
         self.metric_reporter = metric_reporter
@@ -291,6 +318,7 @@ class WoWVoiceChat:
         self.confirm_delay = confirm_delay  # seconds to wait before auto-sending (0 = disabled)
         self.manual_send = manual_send  # if True, skip final Enter press (user sends manually)
         self.text_insertion_mode = text_insertion_mode or ("ydotool" if type_as_keys else "paste")
+        self.keyboard_backend = keyboard_backend
         self.remember_last_channel = remember_last_channel
         self.last_channel = last_channel
         self.channel_rememberer = channel_rememberer
@@ -867,11 +895,13 @@ class WoWVoiceChat:
             if generation is not None and generation != self._draft_generation:
                 return
             output = deepcopy(controller_output)
-            controller_submission = self.preset.get('chat_send_key') == 'controller_a' and not self.manual_send
+            send_key = self.preset.get("chat_send_key")
+            preserve_on_failure = (send_key == "controller_a" and not self.manual_send) or self.keyboard_backend == "xtest"
             immediate_failed = False
             if not self.review_mode and not self.confirm_delay:
-                if controller_submission:
-                    immediate_failed = not self.send_to_wow_chat(text, controller_output=output)
+                if preserve_on_failure:
+                    kwargs = {"controller_output": output} if send_key == "controller_a" else {}
+                    immediate_failed = not self.send_to_wow_chat(text, **kwargs)
                     if not immediate_failed:
                         return
                 else:
@@ -1253,6 +1283,7 @@ class WoWVoiceChat:
 
         full_message = f"{channel_cmd}{text}"
         insertion_mode = self.text_insertion_mode  # Snapshot validation and insertion together.
+        keyboard_backend = self.keyboard_backend
         if channel == "type":
             open_key = None
             send_key = None
@@ -1265,9 +1296,9 @@ class WoWVoiceChat:
         import logging
 
         logger = logging.getLogger()
-        logger.info("Chat injection settings: insertion=%s manual_send=%s channel=%s open=%s submit=%s",
+        logger.info("Chat injection settings: insertion=%s manual_send=%s channel=%s open=%s submit=%s keyboard=%s",
                     insertion_mode, self.manual_send, channel, open_key,
-                    "controller_a_then_b" if send_key == "controller_a" else send_key)
+                    "controller_a_then_b" if send_key == "controller_a" else send_key, keyboard_backend)
         if send_key is None:
             reason = ("type_channel" if channel == "type" else
                       "manual_send" if self.manual_send else "profile_no_submit")
@@ -1278,9 +1309,7 @@ class WoWVoiceChat:
         if any(ord(char) < 32 or ord(char) == 127 for char in full_message):
             self._report_diagnostic("text_injection.failed")
             return False
-        # ydotool's type command maps only 7-bit ASCII to keycodes. Do not
-        # silently drop non-ASCII characters or fall back to paste in a game
-        # whose chat rejects pasting.
+        # Direct typing is limited to printable ASCII for both keyboard backends.
         if insertion_mode == "ydotool" and not full_message.isascii():
             logger.warning("Keyboard text insertion supports ASCII only")
             self._report_diagnostic("text_injection.failed")
@@ -1290,26 +1319,6 @@ class WoWVoiceChat:
         plugin_dir = os.environ.get(
             "DECKY_PLUGIN_DIR", os.path.dirname(os.path.abspath(__file__))
         )
-        bundled_ydotool = os.path.join(plugin_dir, "bin", "ydotool")
-        ydotool_paths = [
-            bundled_ydotool,
-            "/usr/bin/ydotool",
-            "/usr/local/bin/ydotool",
-        ]
-
-        ydotool = next((path for path in ydotool_paths if os.path.exists(path)), None)
-        if not ydotool:
-            import shutil
-
-            ydotool = shutil.which("ydotool")
-        if not ydotool:
-            logger.error("ydotool not found; text injection was not attempted")
-            self._report_diagnostic("text_injection.failed")
-            return False
-
-        env = os.environ.copy()
-        env["YDOTOOL_SOCKET"] = "/tmp/decktation-ydotool.sock"
-
         if send_key not in (None, "enter", "controller_a"):
             logger.error("Unsupported chat submission input")
             self._report_diagnostic("text_injection.failed")
@@ -1332,50 +1341,23 @@ class WoWVoiceChat:
                 if (type(key_delay) is not int or type(key_hold) is not int or
                         not 0 <= key_delay <= 100 or not 0 <= key_hold <= 100):
                     raise ValueError("Key timing must be an integer between 0 and 100 ms")
+            stage = "validate_keyboard"
+            if keyboard_backend == "xtest":
+                keyboard = prepare_xtest_keyboard(full_message if insertion_mode == "ydotool" else None)
+            else:
+                keyboard = _prepare_ydotool_keyboard(plugin_dir)
             stage = "open_chat"
             if open_key == "enter":
-                result = subprocess.run(
-                    [ydotool, "key", "28:1", "28:0"],
-                    capture_output=True,
-                    text=True,
-                    env=env,
-                )
-                if result.returncode != 0:
-                    raise RuntimeError(
-                        f"ydotool chat-open key failed (exit {result.returncode})"
-                    )
+                keyboard("enter")
                 if chat_open_delay > 0:
                     time.sleep(chat_open_delay)
 
             stage = "insert_text"
             if insertion_mode == "ydotool":
-                # Match the former fast path; per-preset timing can slow down
-                # games that drop rapid key events. Stdin keeps text literal.
-                result = subprocess.run(
-                    [ydotool, "type", "-d", str(key_delay), "-H", str(key_hold), "-f", "-"],
-                    input=full_message,
-                    capture_output=True,
-                    text=True,
-                    env=env,
-                )
-                if result.returncode != 0:
-                    raise RuntimeError(
-                        f"ydotool type failed (exit {result.returncode})"
-                    )
+                keyboard("type", full_message, key_delay, key_hold)
             else:
-                # Paste the whole message, including any game channel prefix, so
-                # punctuation is independent of the host keyboard layout.
                 with temporary_clipboard(full_message, plugin_dir):
-                    result = subprocess.run(
-                        [ydotool, "key", "29:1", "47:1", "47:0", "29:0"],
-                        capture_output=True,
-                        text=True,
-                        env=env,
-                    )
-                    if result.returncode != 0:
-                        raise RuntimeError(
-                            f"ydotool Ctrl+V failed (exit {result.returncode})"
-                        )
+                    keyboard("paste")
 
             inserted = True
             logger.info("Chat text insertion completed: insertion=%s", insertion_mode)
@@ -1401,23 +1383,14 @@ class WoWVoiceChat:
                     # would insert and send the same message again.
                     logger.warning("Controller A input completed, but controller B failed to close chat (%s)",
                                    type(exc).__name__)
-            elif send_key is not None:
+            elif send_key == "enter":
                 stage = "submit_enter"
-                logger.info("Chat submission attempted: input=enter")
-                result = subprocess.run(
-                    [ydotool, 'key', '28:1', '28:0'],
-                    capture_output=True,
-                    text=True,
-                    env=env,
-                )
-                if result.returncode != 0:
-                    raise RuntimeError(
-                        f"ydotool chat-send key failed (exit {result.returncode})"
-                    )
-                logger.info("Chat submission input completed: input=enter")
+                logger.info("Chat submission attempted: input=enter keyboard=%s", keyboard_backend)
+                keyboard("enter")
+                logger.info("Chat submission input completed: input=enter keyboard=%s", keyboard_backend)
             return True
         except Exception as exc:
-            self._injection_error = (str(exc) if isinstance(exc, ControllerOutputError) else
+            self._injection_error = (str(exc) if isinstance(exc, (ControllerOutputError, XTestKeyboardError)) else
                                      'Typing failed. Check game focus before retrying.')
             if inserted:
                 self._injection_error += ' Text may already be in chat; check it before retrying.'

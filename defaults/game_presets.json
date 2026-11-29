@@ -34,7 +34,7 @@
   "wow_forever": {
     "name": "WoW Forever",
     "chat_open_key": "enter",
-    "chat_send_key": "controller_a",
+    "chat_send_key": "enter",
     "default_channel": "say",
     "channels": {
       "say": "/s ",

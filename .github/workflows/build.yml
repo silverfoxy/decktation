@@ -139,6 +139,7 @@ jobs:
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/licenses/transcribe.cpp-MIT.txt'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/xclip'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/clipboard_injection.py'
+          unzip -l build-output/decktation.zip | grep -q 'decktation/bin/xtest_keyboard.py'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/python/sentry_sdk'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/python/numpy'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/lib/libportaudio.so.2'
