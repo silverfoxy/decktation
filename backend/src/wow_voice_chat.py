@@ -17,6 +17,7 @@ import queue
 import threading
 import subprocess
 import tempfile
+import unicodedata
 import uuid
 import urllib.error
 import urllib.request
@@ -38,6 +39,13 @@ _AUDIO_CUE_PATTERN = re.compile(
     r"|\((?:blank[ _]audio|silence|no[ _]speech|music|applause|laughter|laughing|inaudible)\)",
     re.IGNORECASE,
 )
+
+_CHANNEL_SEPARATOR = re.compile(r"[\s:,.：，。、،।།]")
+
+
+def _normalize_channel_trigger(phrase):
+    folded = unicodedata.normalize("NFC", phrase.casefold()).replace("i\u0307", "i")
+    return "".join(str(unicodedata.decimal(char)) if char.isdecimal() else char for char in folded)
 
 
 def _remove_audio_cues(text: str) -> str:
@@ -375,6 +383,7 @@ class WoWVoiceChat:
         }
 
         self.channel_triggers = {}  # Maps trigger word -> channel name
+        self.localized_channel_triggers = {}
 
         # Try to load language config file
         plugin_root = Path(
@@ -414,7 +423,15 @@ class WoWVoiceChat:
                 for channel_name, triggers in channels.items():
                     for trigger in triggers:
                         # Store lowercase for case-insensitive matching
-                        self.channel_triggers[trigger.lower()] = channel_name
+                        self.channel_triggers[_normalize_channel_trigger(trigger)] = channel_name
+
+            self.localized_channel_triggers = {
+                language: {
+                    _normalize_channel_trigger(trigger): channel
+                    for channel, triggers in channels.items() for trigger in triggers
+                }
+                for language, channels in config.get("localized_channels", {}).items()
+            }
 
             print(f"Loaded {len(enabled_languages)} languages with {len(self.channel_triggers)} channel triggers")
         except Exception as e:
@@ -759,19 +776,31 @@ class WoWVoiceChat:
             isinstance(text, _TranscriptionText) and text.spoken_terminal_period
         )
         text = text.strip()
-        text_lower = text.lower()
-
-        triggers = {**self.channel_triggers, **self.preset.get("channel_triggers", {})}
-        for trigger, channel_name in sorted(
-            triggers.items(), key=lambda item: len(item[0]), reverse=True
-        ):
-            prefixes = [f"{trigger}:", f"{trigger},", f"{trigger}.", f"{trigger} "]
-            for prefix in prefixes:
-                if text_lower.startswith(prefix) and channel_name in self.channel_commands:
-                    message = text[len(prefix):].strip()
-                    if self.casual_case:
-                        message = _format_casual_message(message, preserve_punctuation)
-                    return channel_name, message, True
+        language = self.preset.get("channel_trigger_language", "auto")
+        if language == "auto":
+            language = None if self.model_size in PARAKEET_MODELS else self.transcription_language
+        triggers = {**self.channel_triggers, **self.localized_channel_triggers.get(language, {})}
+        triggers.update({
+            _normalize_channel_trigger(trigger): channel
+            for trigger, channel in self.preset.get("channel_triggers", {}).items()
+        })
+        # Try complete prefixes up to the longest configured phrase. A later
+        # match wins, so a phrase such as "guild chat" takes priority over "guild".
+        selected = None
+        longest = max(map(len, triggers), default=0)
+        for separator in _CHANNEL_SEPARATOR.finditer(text):
+            phrase = _normalize_channel_trigger(text[:separator.start()])
+            if len(phrase) > longest:
+                break
+            channel_name = triggers.get(phrase)
+            if channel_name in self.channel_commands:
+                selected = channel_name, separator.end()
+        if selected:
+            channel, offset = selected
+            message = text[offset:].strip()
+            if self.casual_case:
+                message = _format_casual_message(message, preserve_punctuation)
+            return channel, message, True
 
         channel = self.last_channel if (
             self.remember_last_channel and self.last_channel in self.channel_commands

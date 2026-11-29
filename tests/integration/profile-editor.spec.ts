@@ -28,6 +28,20 @@ test('fullscreen profile editor saves vocabulary and spoken channel triggers', a
   await page.screenshot({ path: '/tmp/decktation-profile-editor-fullscreen.png' });
 });
 
+test('spoken channel language shows localized triggers and persists per profile', async ({ page, harness }) => {
+  await openEditor(page);
+  await page.getByRole('button', { name: /^guild /i }).click();
+  const language = page.getByLabel('Spoken channel language');
+  await expect(language).toHaveValue('auto');
+  await language.selectOption('ru');
+  await expect(page.getByText(/^Built-in triggers:/)).toContainText('гильдия');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  expect((await harness.rpc('get_profile_editor', ['wow'])).profile.channel_trigger_language).toBe('ru');
+  await page.getByLabel('Game profile').selectOption('guildwars2');
+  await expect(language).toHaveValue('auto');
+});
+
 test('profile editor searches, adds channels and protects unsaved changes', async ({ page, harness }) => {
   await openEditor(page);
   await page.getByLabel('Search channels').fill('/raid');
