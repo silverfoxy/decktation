@@ -837,7 +837,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 	const statusMessage = statusError ? t("Backend unavailable: {error}", {error: statusError})
 		: rpcError ? rpcError
 		: !serviceReady ? t("Connecting to Decktation...")
-		: !inputReady ? t("Keyboard helper unavailable. Reload or reinstall Decktation.")
+		: enabled && !inputReady && !isToggling ? t("Keyboard helper unavailable. Reload or reinstall Decktation.")
 		: recording ? t("Recording...")
 		: modelCancelling ? t("Cancelling model download...")
 		: modelStage === "downloading" ? t("Downloading transcription model...")
@@ -846,7 +846,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 		: !modelReady ? t("Model not ready")
 		: !controllerReady ? t(controllerStatus === "Waiting for input" ? "Waiting for input" : "Controller unavailable")
 		: t("Ready");
-	const statusProblem = !!(statusError || rpcError || (serviceReady && !inputReady) || (enabled && serviceReady && !controllerReady));
+	const statusProblem = !!(statusError || rpcError || (enabled && serviceReady && !isToggling && (!inputReady || !controllerReady)));
 
     if (debugCaptureActive) {
         const swallow = (event: CustomEvent) => { event.preventDefault(); event.stopPropagation(); };
@@ -979,6 +979,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 								onChange={async (next) => {
 									if (isToggling) return;
 									setIsToggling(true);
+									setRpcError("");
 									setEnabled(next);
 									logic.enabled = next;
 									if (!next) {
@@ -1046,7 +1047,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 							{parakeetSelected && <div style={{ fontSize: "12px" }}>{t("Parakeet automatically detects the spoken language.")}</div>}
 						</div></PanelSectionRow>
 						<PanelSectionRow><div>{t("Binding")}: <strong>{buttons.join(' + ')}</strong></div></PanelSectionRow>
-						<PanelSectionRow><ButtonItem layout="below" disabled={!controllerReady || recording || !!pendingDraft || testPhase !== "idle"} onClick={beginCapture}>{t("Change binding")}</ButtonItem></PanelSectionRow>
+						<PanelSectionRow><ButtonItem layout="below" disabled={!enabled || isToggling || !controllerReady || recording || !!pendingDraft || testPhase !== "idle"} onClick={beginCapture}>{t("Change binding")}</ButtonItem></PanelSectionRow>
                         {bindingMessage && <PanelSectionRow><div role="status">{bindingMessage}</div></PanelSectionRow>}
 					</PanelSection>
 					<PanelSection title={t("Try it")}>
@@ -1208,7 +1209,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 						<PanelSectionRow><div>{t("Controller")}: {t(controllerStatus)}</div></PanelSectionRow>
 						<PanelSectionRow><div>{t("Binding supported")}: {controllerComboSupported ? t("Yes") : t("No")}</div></PanelSectionRow>
 						<PanelSectionRow><div>{t("Held buttons")}: <strong>{t(buttonState)}</strong></div></PanelSectionRow>
-						<PanelSectionRow><div>{t("Keyboard helper")}: {inputReady ? t("Ready") : t("Unavailable")}</div></PanelSectionRow>
+						<PanelSectionRow><div>{t("Keyboard helper")}: {!enabled ? t("Off") : inputReady ? t("Ready") : t("Unavailable")}</div></PanelSectionRow>
 						<PanelSectionRow><div>{t("Backend")}: {serviceReady ? t("Ready") : t("Unavailable")}</div></PanelSectionRow>
 						<PanelSectionRow><div>{t("Model")}: {modelLoading ? t("Loading") : modelReady ? t("Ready") : t("Unavailable")}</div></PanelSectionRow>
 						{pendingDraft && <PanelSectionRow><div>{t("Review confirmation")}: {t(reviewBlockReason || "Ready")}</div></PanelSectionRow>}
@@ -1216,7 +1217,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 					</PanelSection>
 					<PanelSection title={t("Controller input debugger")}>
 						<PanelSectionRow><div>{t("Record up to 30 seconds of controller input.")}</div></PanelSectionRow>
-						<PanelSectionRow><div>{t("Press each paddle, then A. Do not type.")}</div></PanelSectionRow>
+						<PanelSectionRow><div>{enabled ? t("Press each paddle, then A. Do not type.") : t("Decktation is off")}</div></PanelSectionRow>
                         <PanelSectionRow><div role="status" aria-live="polite">
                             {controllerSnapshot.state === "starting" && <div>{t("Waiting for controller listener...")}</div>}
                             {controllerSnapshot.state === "recording" && <div>{t("Recording controller input")} · {controllerSeconds} {t("seconds remaining")}</div>}
@@ -1225,7 +1226,8 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
                             <div>{t("Events captured")}: {controllerSnapshot.event_count} · {t("Controller interfaces")}: {controllerSnapshot.device_count}</div>
                             {controllerSnapshot.session && <div>{t("Capture continues if you close this panel.")}</div>}
                         </div></PanelSectionRow>
-                        <PanelSectionRow><ButtonItem key="controller-debug-start" layout="below" onClick={() =>
+                        <PanelSectionRow><ButtonItem key="controller-debug-start" layout="below"
+                            disabled={isToggling || (!enabled && !controllerDebug.error)} onClick={() =>
                             controllerDebug.error ? controllerClient.refresh() : controllerClient.start()
                         }>{controllerButtonLabel}</ButtonItem></PanelSectionRow>
                         <PanelSectionRow><div style={{fontSize: "12px"}}>{t("Includes host/build details, controller interfaces and button transitions. Excludes typing, audio, transcripts, serials and input paths.")}</div></PanelSectionRow>

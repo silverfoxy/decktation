@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- Stop reading controller input and remove the virtual keyboard when Decktation is off.
+
 ## [0.3.29] - 2026-11-27
 
 ### Changed

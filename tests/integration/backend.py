@@ -79,7 +79,7 @@ class Runtime:
         'set_review_context': 2,
     }
     # UI-only unrelated native/network services; never masquerade as capture RPCs.
-    UI_RPC = {'get_plugin_update': 1, 'set_overlay_transcribing_label': 1,
+    UI_RPC = {'get_plugin_update': 1, 'set_overlay_transcribing_label': 1, 'load_model': 0,
               'set_type_as_keys': 1, 'set_text_insertion_mode': 1}
 
     def __init__(self):
@@ -134,6 +134,8 @@ class Runtime:
             spec.loader.exec_module(self.backend)
             self.plugin = self.backend.Plugin
             self.plugin.voice_service = VoiceFixture(self.counts)
+            self.plugin.controller_enabled = True
+            self.backend._write_button_config({'enabled': True})
             self.plugin.listener_process = SimpleNamespace(poll=lambda: None if self.alive else 1)
             # No real listener startup is allowed, even when a fault declares it dead.
             self.plugin.start_controller_listener = lambda: None
@@ -203,7 +205,7 @@ class Runtime:
                 raise ValueError('Fixture reset during RPC')
             if method == 'get_plugin_update':
                 return {'success': True, 'update_available': False, 'current': self.backend.plugin_version}
-            if method == 'set_overlay_transcribing_label':
+            if method in ('set_overlay_transcribing_label', 'load_model'):
                 return {'success': True}
             if method == 'start_controller_debug' and self.plugin.controller_debug.state not in ('starting', 'recording', 'stopping'):
                 self.ack_after = time.monotonic() + self.ack_delay

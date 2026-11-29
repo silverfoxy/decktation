@@ -464,7 +464,24 @@ class Plugin:
     @staticmethod
     def _set_controller_enabled(enabled):
         with Plugin.controller_lock:
-            Plugin.controller_enabled = bool(enabled)
+            error = None
+            if enabled:
+                keyboard_running = (Plugin.ydotoold_ready and Plugin.ydotoold_process and
+                                    Plugin.ydotoold_process.poll() is None)
+                if not keyboard_running and not Plugin.start_ydotoold():
+                    error = "Keyboard helper unavailable. Reload or reinstall Decktation."
+                elif not Plugin._listener_running() and not Plugin.start_controller_listener():
+                    error = "Controller listener unavailable."
+                else:
+                    Plugin.controller_enabled = True
+                    return None
+
+            Plugin.controller_enabled = False
+            try:
+                Plugin.stop_controller_listener()
+            finally:
+                Plugin.stop_ydotoold()
+            return error
 
     @staticmethod
     def _controller_type():
@@ -632,29 +649,35 @@ class Plugin:
             return False
 
     @staticmethod
+    def _listener_running():
+        process = Plugin.listener_process
+        return process is not None and process.poll() is None
+
+    @staticmethod
     def stop_controller_listener():
         """Stop the external controller listener process"""
         if telemetry_available:
             telemetry_clear_controller_context()
         try:
-            # Kill by PID file
-            if os.path.exists(PID_FILE):
-                with open(PID_FILE, 'r') as f:
-                    pid = int(f.read().strip())
-                try:
-                    os.kill(pid, 9)
-                    logger.info(f"Killed old listener process {pid}")
-                except:
-                    pass
-
-            # Kill our subprocess if we have one
-            if Plugin.listener_process:
+            if Plugin.listener_process is not None:
                 Plugin.listener_process.kill()
+                Plugin.listener_process.wait(timeout=2)
                 Plugin.listener_process = None
+            elif os.path.exists(PID_FILE):
+                # Recover a listener left behind by an earlier backend process.
+                try:
+                    pid = int(Path(PID_FILE).read_text().strip())
+                    listener_script = os.fsencode(os.path.join(plugin_path, "bin", "controller_listener.py"))
+                    args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\x00")
+                    if listener_script in args:
+                        os.kill(pid, 9)
+                        logger.info(f"Killed old listener process {pid}")
+                except (OSError, ValueError):
+                    pass
 
             # Clean up files
             for f in [STATE_FILE, PREVIEW_FILE, PID_FILE, CONTROLLER_TYPE_FILE,
-                      HAPTIC_SOURCE_FILE, RECENT_SOURCE_FILE]:
+                      HAPTIC_SOURCE_FILE, RECENT_SOURCE_FILE, CONTROLLER_STATUS_FILE]:
                 if os.path.exists(f):
                     os.remove(f)
         except Exception as e:
@@ -790,19 +813,21 @@ class Plugin:
                 health_check_counter += 1
                 if health_check_counter >= 20:  # Every ~1 second (20 * 50ms)
                     health_check_counter = 0
-                    if Plugin.listener_process and Plugin.listener_process.poll() is not None:
-                        logger.warning("Controller listener died, restarting...")
-                        if telemetry_is_enabled():
-                            telemetry_capture_error(
-                                "controller.listener_crashed",
-                                controller_type=Plugin._controller_type(),
-                                exit_code=Plugin.listener_process.returncode,
-                            )
-                        if not Plugin.start_controller_listener() and telemetry_is_enabled():
-                            telemetry_capture_error(
-                                "controller.listener_restart_failed",
-                                controller_type=Plugin._controller_type(),
-                            )
+                    with Plugin.controller_lock:
+                        if (Plugin.controller_enabled and Plugin.listener_process and
+                                Plugin.listener_process.poll() is not None):
+                            logger.warning("Controller listener died, restarting...")
+                            if telemetry_is_enabled():
+                                telemetry_capture_error(
+                                    "controller.listener_crashed",
+                                    controller_type=Plugin._controller_type(),
+                                    exit_code=Plugin.listener_process.returncode,
+                                )
+                            if not Plugin.start_controller_listener() and telemetry_is_enabled():
+                                telemetry_capture_error(
+                                    "controller.listener_restart_failed",
+                                    controller_type=Plugin._controller_type(),
+                                )
 
                 time.sleep(0.05)  # 50ms polling interval
             except Exception as e:
@@ -819,9 +844,6 @@ class Plugin:
                 await asyncio.to_thread(cleanup_stale)
             except Exception as error:
                 logger.warning("updater: stale-file cleanup failed: %s", error)
-
-            # Start the bundled daemon; store installs require no terminal setup.
-            Plugin.start_ydotoold()
 
             if WoWVoiceChat is None:
                 logger.error("WoWVoiceChat not available - dependencies may be missing")
@@ -897,28 +919,16 @@ class Plugin:
             if telemetry_is_enabled():
                 telemetry_breadcrumb("voice_service.initialized")
 
-            # Restore enabled state from config
-            try:
-                if os.path.exists(BUTTON_CONFIG_FILE):
-                    Plugin.controller_enabled = saved_config.get("enabled", False)
-                    if Plugin.controller_enabled:
-                        logger.info("Restored enabled state from config")
-            except Exception as e:
-                logger.error(f"Error restoring enabled state: {e}")
+            async with Plugin.enable_transition_lock:
+                error = await asyncio.to_thread(Plugin._set_controller_enabled, saved_config["enabled"])
+                if error:
+                    logger.error("Could not restore enabled state: %s", error)
+                    if telemetry_is_enabled():
+                        telemetry_capture_error("controller.input_start_failed")
 
-            # Start the external controller listener
-            if Plugin.start_controller_listener():
-                # Start polling thread
                 Plugin.poll_running = True
                 Plugin.poll_thread = threading.Thread(target=Plugin.poll_button_state, daemon=True)
                 Plugin.poll_thread.start()
-                logger.info("Controller input ready (using external listener)")
-                if telemetry_is_enabled():
-                    telemetry_breadcrumb("controller.listener_started")
-            else:
-                logger.error("Failed to start controller listener")
-                if telemetry_is_enabled():
-                    telemetry_capture_error("controller.listener_start_failed")
 
         except Exception as e:
             logger.error(f"Failed to initialize: {traceback.format_exc()}")
@@ -936,8 +946,7 @@ class Plugin:
             Plugin.haptic_feedback.set_enabled(False)
         try:
             Plugin.poll_running = False
-            Plugin.stop_controller_listener()
-            Plugin.stop_ydotoold()
+            await asyncio.to_thread(Plugin._set_controller_enabled, False)
             if Plugin.recording_overlay:
                 Plugin.recording_overlay.stop()
         except Exception as e:
@@ -958,8 +967,7 @@ class Plugin:
             if Plugin.haptic_feedback:
                 Plugin.haptic_feedback.set_enabled(False)
             Plugin.poll_running = False
-            Plugin.stop_controller_listener()
-            Plugin.stop_ydotoold()
+            await asyncio.to_thread(Plugin._set_controller_enabled, False)
             if Plugin.recording_overlay:
                 Plugin.recording_overlay.stop()
         finally:
@@ -1004,10 +1012,11 @@ class Plugin:
                 logger.warning(f"Could not migrate settings: {error}")
 
     async def set_enabled(self, enabled: bool):
-        """Enable or disable controller listening"""
+        """Enable or disable dictation and its input processes."""
         async with Plugin.enable_transition_lock:
-            # A recording start may hold this lock while opening the audio device.
-            await asyncio.to_thread(Plugin._set_controller_enabled, enabled)
+            error = await asyncio.to_thread(Plugin._set_controller_enabled, enabled)
+            if error:
+                return {"success": False, "error": error}
 
             # Persist before potentially slow teardown.  The transition lock
             # preserves ordering if another toggle request arrives meanwhile.
@@ -1018,8 +1027,10 @@ class Plugin:
             except Exception as e:
                 logger.error(f"Error saving enabled state: {e}")
 
-            if not enabled and Plugin.recording_overlay:
-                Plugin.recording_overlay.hide()
+            if not enabled:
+                await Plugin.cancel_binding_capture(None, Plugin.binding_session)
+                if Plugin.recording_overlay:
+                    Plugin.recording_overlay.hide()
 
             if not enabled and Plugin.voice_service:
                 try:
@@ -1101,8 +1112,7 @@ class Plugin:
     def _controller_debug():
         if Plugin.controller_debug is None:
             Plugin.controller_debug = ControllerDebugSession(
-                CONFIG_DIR, listener_alive=lambda: bool(
-                    Plugin.listener_process and Plugin.listener_process.poll() is None))
+                CONFIG_DIR, listener_alive=Plugin._listener_running)
         return Plugin.controller_debug
 
     async def start_controller_debug(self):
@@ -1110,13 +1120,15 @@ class Plugin:
         # releasing it; the poller rechecks capture under the same lock.
         with Plugin.controller_lock:
             debug = Plugin._controller_debug()
+            if not Plugin.controller_enabled:
+                return debug.snapshot(False, "Decktation is off")
             if debug.state in ACTIVE or debug.uploading:
                 return debug.resume()
             voice = Plugin.voice_service
             if voice and (voice.is_recording or getattr(voice, 'is_transcribing', False) or
                           voice.pending_snapshot()):
                 return debug.snapshot(False, 'Finish recording, transcription, or the pending draft before starting controller diagnostics.')
-            if not Plugin.listener_process or Plugin.listener_process.poll() is not None:
+            if not Plugin._listener_running():
                 Plugin.start_controller_listener()
             return debug.start(collect_runtime_metadata(plugin_version))
 
@@ -1152,17 +1164,19 @@ class Plugin:
         return await asyncio.shield(debug.upload_task)
 
     async def start_binding_capture(self):
-        if Plugin.voice_service and (Plugin.voice_service.is_recording or getattr(Plugin.voice_service, "is_transcribing", False) or Plugin.voice_service.pending_snapshot()):
-            return {"success": False, "error": "Finish recording before changing the binding."}
-        if not Plugin.listener_process or Plugin.listener_process.poll() is not None:
-            Plugin.start_controller_listener()
-        if not Plugin.listener_process or Plugin.listener_process.poll() is not None:
-            return {"success": False, "error": "Controller listener unavailable."}
-        Plugin.binding_session = uuid.uuid4().hex
-        Plugin.binding_deadline = time.time() + 20
-        write_json(os.path.join(CONFIG_DIR, "binding_capture_request.json"), {
-            "session": Plugin.binding_session, "deadline": Plugin.binding_deadline})
-        return {"success": True, "session": Plugin.binding_session}
+        with Plugin.controller_lock:
+            if not Plugin.controller_enabled:
+                return {"success": False, "error": "Decktation is off"}
+            if Plugin.voice_service and (Plugin.voice_service.is_recording or getattr(Plugin.voice_service, "is_transcribing", False) or Plugin.voice_service.pending_snapshot()):
+                return {"success": False, "error": "Finish recording before changing the binding."}
+            if not Plugin._listener_running():
+                if not Plugin.start_controller_listener():
+                    return {"success": False, "error": "Controller listener unavailable."}
+            Plugin.binding_session = uuid.uuid4().hex
+            Plugin.binding_deadline = time.time() + 20
+            write_json(os.path.join(CONFIG_DIR, "binding_capture_request.json"), {
+                "session": Plugin.binding_session, "deadline": Plugin.binding_deadline})
+            return {"success": True, "session": Plugin.binding_session}
 
     async def cancel_binding_capture(self, session: str):
         if session and session == Plugin.binding_session:
@@ -1207,7 +1221,7 @@ class Plugin:
             config["controllerBackend"] = backend
             config["controllerBackendOptIn"] = backend == "sdl"
             _write_button_config(config)
-            if not Plugin.start_controller_listener():
+            if Plugin.controller_enabled and not Plugin.start_controller_listener():
                 config["controllerBackend"] = previous
                 config["controllerBackendOptIn"] = previous_opt_in
                 _write_button_config(config)
@@ -1242,9 +1256,9 @@ class Plugin:
             if Plugin.voice_service:
                 Plugin.voice_service.cancel_pending()
 
-            # Always restart controller listener so new config takes effect immediately
-            Plugin.stop_controller_listener()
-            Plugin.start_controller_listener()
+            with Plugin.controller_lock:
+                if Plugin.controller_enabled:
+                    Plugin.start_controller_listener()
 
             return {"success": True}
         except Exception as e:
@@ -1261,8 +1275,9 @@ class Plugin:
             current = config.get("exactBindingMs") or 0
             config["exactBindingMs"] = (current if current else 150) if enabled else 0
             _write_button_config(config)
-            Plugin.stop_controller_listener()
-            Plugin.start_controller_listener()
+            with Plugin.controller_lock:
+                if Plugin.controller_enabled:
+                    Plugin.start_controller_listener()
             return {"success": True}
         except Exception as e:
             logger.error("Error saving exact binding: %s", e)
@@ -1905,7 +1920,7 @@ class Plugin:
             except Exception:
                 pass
 
-            listener_running = Plugin.listener_process is not None and Plugin.listener_process.poll() is None
+            listener_running = Plugin._listener_running()
             controller_sources = []
             try:
                 with open(CONTROLLER_STATUS_FILE) as status_file:

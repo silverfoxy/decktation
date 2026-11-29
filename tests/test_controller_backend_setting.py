@@ -10,6 +10,7 @@ import decktation_backend as backend
 def setting(monkeypatch, tmp_path):
     monkeypatch.setattr(backend, 'BUTTON_CONFIG_FILE', str(tmp_path / 'buttons.json'))
     monkeypatch.setattr(backend.Plugin, 'voice_service', None)
+    monkeypatch.setattr(backend.Plugin, 'controller_enabled', True)
     monkeypatch.setattr(backend.Plugin, 'binding_session', None)
     debug = SimpleNamespace(state='idle', uploading=False)
     monkeypatch.setattr(backend.Plugin, '_controller_debug', lambda: debug)
