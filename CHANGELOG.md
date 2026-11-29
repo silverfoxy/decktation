@@ -15,10 +15,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   GitHub release assets. It runs as the normal Decky user and relies on the
   operating system to grant controller and virtual keyboard access. Tested in
   Steam Deck Gaming Mode. Compatibility on other handhelds is still being tested.
-- To switch an existing installation to rootless, save the downloaded file as
-  `Decktation.zip` and use Decky's **Install Plugin from ZIP** option. No
-  uninstall or reboot is required. Settings and downloaded models are preserved.
-  Update the rootless build by installing the newer rootless ZIP.
+- The simplest way to switch is to uninstall regular Decktation and paste the
+  [rootless ZIP URL](https://github.com/silverfoxy/decktation/releases/download/v0.3.30/Decktation-rootless.zip)
+  into Decky's **Install Plugin from URL**. This skips renaming the file.
+  To switch in place, save the download as `Decktation.zip` and use **Install
+  Plugin from ZIP**. Either method preserves settings and models and requires no
+  reboot. Update the rootless build manually using the newer rootless ZIP.
 - The local log identifies the backend user, the selected controller backend,
   and the reader that received each controller transition.
 

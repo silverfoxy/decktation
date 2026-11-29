@@ -129,7 +129,9 @@ jobs:
           body: |
             ## Installation
             Download **Decktation.zip** from Assets and import it with Decky's **Install Plugin from ZIP** option.
-            **Decktation-rootless.zip** is the experimental build for systems that grant the Decky user access to the controller and virtual keyboard. To replace an existing installation, save the downloaded file as **Decktation.zip** before importing it in Decky. No uninstall or reboot is required. See the [rootless install and update steps](https://github.com/silverfoxy/decktation/blob/master/doc/INSTALLATION.md#optional-rootless-build).
+            **Decktation-rootless.zip** is the experimental build for systems that grant the Decky user access to the controller and virtual keyboard.
+
+            The simplest way to switch is to uninstall regular Decktation and paste the [rootless ZIP URL](https://github.com/${{ github.repository }}/releases/download/${{ github.event.workflow_run.head_branch }}/Decktation-rootless.zip) into Decky's **Install Plugin from URL**. To replace an existing installation in place, save the download as **Decktation.zip** before using **Install Plugin from ZIP**. Neither method requires a reboot. See the [rootless install and update steps](https://github.com/silverfoxy/decktation/blob/master/doc/INSTALLATION.md#optional-rootless-build).
             Do not download GitHub's automatic Source code archives; they lack bundled dependencies.
           draft: false
           prerelease: false
