@@ -123,7 +123,7 @@ def test_disable_and_shutdown_emit_abort(action, tmp_path, monkeypatch):
     monkeypatch.setattr(backend.Plugin, "recording_overlay", None)
     monkeypatch.setattr(backend.Plugin, "haptic_feedback", None)
     monkeypatch.setattr(backend.Plugin, "enable_transition_lock", asyncio.Lock())
-    monkeypatch.setattr(backend.Plugin, "_set_controller_enabled", MagicMock())
+    monkeypatch.setattr(backend.Plugin, "_set_controller_enabled", MagicMock(return_value=None))
     monkeypatch.setattr(backend.Plugin, "_finish_dictation_trace", MagicMock())
     voice = WoWVoiceChat(lazy_load=True, recording_state_callback=backend.Plugin._recording_transition)
     monkeypatch.setattr(voice, "_open_input_stream", MagicMock(return_value=MagicMock()))

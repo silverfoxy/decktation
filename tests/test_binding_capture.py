@@ -77,6 +77,7 @@ def test_rpc_save_clears_request_before_listener_restart(tmp_path, monkeypatch):
     backend = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(backend)
     backend.Plugin.voice_service = None
+    backend.Plugin.controller_enabled = True
     backend.Plugin.listener_process = MagicMock()
     backend.Plugin.listener_process.poll.return_value = None
     backend.Plugin.stop_controller_listener = MagicMock()
