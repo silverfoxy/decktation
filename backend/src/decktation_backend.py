@@ -7,6 +7,7 @@ import asyncio
 import traceback
 import threading
 import subprocess
+import tempfile
 import time
 import shutil
 from pathlib import Path
@@ -155,14 +156,16 @@ except ImportError as e:
     if telemetry_is_enabled():
         telemetry_capture_error("voice_service.import_failed", e)
 
-# File paths for subprocess communication
-STATE_FILE = "/tmp/decktation_l5"
-PREVIEW_FILE = "/tmp/decktation_button_preview"
-PID_FILE = "/tmp/decktation_listener.pid"
-CONTROLLER_TYPE_FILE = "/tmp/decktation_controller_type"
-HAPTIC_SOURCE_FILE = "/tmp/decktation_haptic_source.json"
-RECENT_SOURCE_FILE = "/tmp/decktation_recent_controller.json"
-CONTROLLER_STATUS_FILE = "/tmp/decktation_controller_status"
+# Keep rootless controller IPC separate from files left by a root-run install.
+_controller_ipc = tempfile.TemporaryDirectory(prefix="decktation-controller-") if os.geteuid() else None
+CONTROLLER_IPC_DIR = _controller_ipc.name if _controller_ipc else "/tmp"
+STATE_FILE = os.path.join(CONTROLLER_IPC_DIR, "decktation_l5")
+PREVIEW_FILE = os.path.join(CONTROLLER_IPC_DIR, "decktation_button_preview")
+PID_FILE = os.path.join(CONTROLLER_IPC_DIR, "decktation_listener.pid")
+CONTROLLER_TYPE_FILE = os.path.join(CONTROLLER_IPC_DIR, "decktation_controller_type")
+HAPTIC_SOURCE_FILE = os.path.join(CONTROLLER_IPC_DIR, "decktation_haptic_source.json")
+RECENT_SOURCE_FILE = os.path.join(CONTROLLER_IPC_DIR, "decktation_recent_controller.json")
+CONTROLLER_STATUS_FILE = os.path.join(CONTROLLER_IPC_DIR, "decktation_controller_status")
 # Decktation owns this socket and never modifies a system ydotool service.
 YDOTOOL_SOCKET = "/tmp/decktation-ydotool.sock"
 
@@ -604,6 +607,7 @@ class Plugin:
                 env={
                     **os.environ,
                     "DECKTATION_CONFIG_DIR": CONFIG_DIR,
+                    "DECKTATION_CONTROLLER_IPC_DIR": CONTROLLER_IPC_DIR,
                     "DECKTATION_CONTROLLER_BACKEND": _read_button_config().get("controllerBackend", "legacy"),
                 },
             )
@@ -654,7 +658,7 @@ class Plugin:
 
             # Clean up files
             for f in [STATE_FILE, PREVIEW_FILE, PID_FILE, CONTROLLER_TYPE_FILE,
-                      HAPTIC_SOURCE_FILE, RECENT_SOURCE_FILE]:
+                      HAPTIC_SOURCE_FILE, RECENT_SOURCE_FILE, CONTROLLER_STATUS_FILE]:
                 if os.path.exists(f):
                     os.remove(f)
         except Exception as e:

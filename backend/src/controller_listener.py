@@ -2,7 +2,7 @@
 """
 Standalone controller listener using evdev plus Valve raw HID reports.
 Runs as a separate process so controller polling cannot block Decky.
-Writes button state to /tmp/decktation_l5 file.
+Publishes button state to the controller IPC directory.
 Listens for configurable button combo (default: L1+R1).
 """
 import os
@@ -22,13 +22,14 @@ from controller_debug_report import InputReport, DURATION
 from controller_debug_session import PROTOCOL, START_TIMEOUT, finite_number, read_bounded
 import uuid
 
-STATE_FILE = "/tmp/decktation_l5"
-PREVIEW_FILE = "/tmp/decktation_button_preview"
-PID_FILE = "/tmp/decktation_listener.pid"
-CONTROLLER_TYPE_FILE = "/tmp/decktation_controller_type"
-HAPTIC_SOURCE_FILE = "/tmp/decktation_haptic_source.json"
-RECENT_SOURCE_FILE = "/tmp/decktation_recent_controller.json"
-STATUS_FILE = "/tmp/decktation_controller_status"
+IPC_DIR = os.environ.get("DECKTATION_CONTROLLER_IPC_DIR", "/tmp")
+STATE_FILE = os.path.join(IPC_DIR, "decktation_l5")
+PREVIEW_FILE = os.path.join(IPC_DIR, "decktation_button_preview")
+PID_FILE = os.path.join(IPC_DIR, "decktation_listener.pid")
+CONTROLLER_TYPE_FILE = os.path.join(IPC_DIR, "decktation_controller_type")
+HAPTIC_SOURCE_FILE = os.path.join(IPC_DIR, "decktation_haptic_source.json")
+RECENT_SOURCE_FILE = os.path.join(IPC_DIR, "decktation_recent_controller.json")
+STATUS_FILE = os.path.join(IPC_DIR, "decktation_controller_status")
 # The Decky backend passes its user-owned settings directory. The fallback is
 # retained for standalone development runs.
 CONFIG_DIR = os.environ.get(
