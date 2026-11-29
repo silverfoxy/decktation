@@ -7,16 +7,27 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.3.30] - 2026-11-29
+
 ### Added
 
-- Offer an optional `Decktation-rootless.zip` beside the regular GitHub release
-  ZIP. It uses the normal Decky user and relies on OS device permissions.
+- **Experimental rootless build.** Download `Decktation-rootless.zip` from the
+  GitHub release assets. It runs as the normal Decky user and relies on the
+  operating system to grant controller and virtual keyboard access. Tested in
+  Steam Deck Gaming Mode. Compatibility on other handhelds is still being tested.
+- To switch an existing installation to rootless, save the downloaded file as
+  `Decktation.zip` and use Decky's **Install Plugin from ZIP** option. No
+  uninstall or reboot is required. Settings and downloaded models are preserved.
+  Update the rootless build by installing the newer rootless ZIP.
 - The local log identifies the backend user, the selected controller backend,
   and the reader that received each controller transition.
 
 ### Fixed
 
-- Stop reading controller input and remove the virtual keyboard when Decktation is off.
+- Stop reading controller input and remove the virtual keyboard when Decktation is
+  off, including after a reload with the plugin left disabled.
+- Keep the rootless controller listener from stopping on files left by a
+  root-enabled installation, and launch the native overlay as the desktop user.
 
 ## [0.3.29] - 2026-11-27
 
