@@ -68,6 +68,11 @@ class RecordingOverlay:
             "PATH": "/usr/bin:/bin",
         }
 
+    def _session_credentials(self):
+        if os.geteuid() == self.session_user.pw_uid:
+            return {}
+        return {"user": self.session_user.pw_uid, "group": self.session_user.pw_gid, "extra_groups": []}
+
     def _display_candidates(self):
         override = os.environ.get("DECKTATION_OVERLAY_DISPLAY")
         if override:
@@ -90,8 +95,7 @@ class RecordingOverlay:
             try:
                 result = subprocess.run(
                     ["/usr/bin/xprop", "-root", "GAMESCOPE_XWAYLAND_SERVER_ID"],
-                    env=self._env(display), user=self.session_user.pw_uid,
-                    group=self.session_user.pw_gid, extra_groups=[],
+                    env=self._env(display), **self._session_credentials(),
                     capture_output=True, text=True, timeout=0.5, check=False,
                 )
                 if result.returncode == 0 and (
@@ -171,7 +175,7 @@ class RecordingOverlay:
             # publication without permission to change the root-owned state file.
             acknowledgments = self.directory / "ack"
             acknowledgments.mkdir(mode=0o755)
-            if self.session_user:
+            if self.session_user and os.geteuid() != self.session_user.pw_uid:
                 os.chown(acknowledgments, self.session_user.pw_uid, self.session_user.pw_gid)
         self._write_state(state)
         if self.process and self.process.poll() is None:
@@ -186,8 +190,7 @@ class RecordingOverlay:
                 self.process = subprocess.Popen(
                     ["/usr/bin/python3", str(script), str(self.directory / "state"), str(os.getpid())],
                     env=self._env(self.display), cwd=self.directory,
-                    user=self.session_user.pw_uid, group=self.session_user.pw_gid,
-                    extra_groups=[], stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                    **self._session_credentials(), stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                     start_new_session=True, close_fds=True,
                 )
             finally:
