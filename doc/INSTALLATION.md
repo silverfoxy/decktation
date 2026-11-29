@@ -16,7 +16,7 @@ Do not use GitHub’s automatically generated **Source code (zip)** or **Source 
 
 ## Optional rootless build
 
-Download the experimental **Decktation-rootless.zip** from the [GitHub release assets](https://github.com/silverfoxy/decktation/releases/latest). This build runs as the normal Decky user and requires the OS to grant that user access to the controller and virtual keyboard devices. Steam Deck Gaming Mode has been tested. Permissions on other handhelds and controllers vary.
+Download the experimental **Decktation-rootless.zip** from the [GitHub release assets](https://github.com/silverfoxy/decktation/releases/latest). This build runs as the normal Decky user and requires the OS to grant that user access to the controller. The default XTEST backend uses the X11 or XWayland display. Selecting ydotool also requires access to the virtual keyboard device. Steam Deck Gaming Mode has been tested. Permissions on other handhelds and controllers vary.
 
 The simplest way to switch is to uninstall regular Decktation, then paste the [rootless ZIP URL](https://decktation.com/Decktation-rootless.zip) into Decky's **Install Plugin from URL**. This skips renaming the file. To switch in place, save the download as `Decktation.zip` before using **Install Plugin from ZIP** so Decky identifies and unloads the installed plugin.
 

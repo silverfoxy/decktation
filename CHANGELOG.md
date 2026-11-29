@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.3.31] - 2026-11-29
+
 ### Added
 
 - Localized spoken chat-channel triggers for all 100 languages in the Whisper
@@ -14,9 +16,26 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   phrase across languages. A per-profile language selection narrows the match.
 - Recognized Russian channel phrases can now be remembered for subsequent
   unprefixed messages in the WoW profile.
-- Add a global keyboard backend setting beside Paste and Type. XTEST is the
-  default and sends keys through X11 or XWayland. Choose ydotool for the virtual
-  keyboard. WoW Forever defaults to Enter for chat submission.
+- Choose a global keyboard backend under **Advanced settings → Sending**, beside
+  **Paste** and **Type**. XTEST is the default and sends keys through X11 or
+  XWayland without a keyboard daemon. Choose **ydotool** for virtual keyboard
+  input, including native Wayland games.
+
+### Changed
+
+- WoW Forever now defaults to Enter for chat submission, which avoids selecting
+  a Steam Input gamepad when multiple controllers are connected. Saved
+  **Controller A** selections still work.
+
+### Documentation
+
+- Use [the rootless install URL](https://decktation.com/Decktation-rootless.zip)
+  to get the latest experimental rootless ZIP.
+
+### Credits
+
+- Thanks to **Valakar** for suggesting XTEST and sharing the rootless workarounds
+  that informed this release.
 
 ## [0.3.30] - 2026-11-29
 
@@ -521,7 +540,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - Initial packaged release of Decktation for Decky Loader.
 
-[Unreleased]: https://github.com/silverfoxy/decktation/compare/v0.3.26...HEAD
+[Unreleased]: https://github.com/silverfoxy/decktation/compare/v0.3.31...HEAD
+[0.3.31]: https://github.com/silverfoxy/decktation/compare/v0.3.30...v0.3.31
 [0.3.26]: https://github.com/silverfoxy/decktation/compare/v0.3.25...v0.3.26
 [0.3.25]: https://github.com/silverfoxy/decktation/compare/v0.3.24...v0.3.25
 [0.3.22]: https://github.com/silverfoxy/decktation/compare/v0.3.21...v0.3.22
