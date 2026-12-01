@@ -22,6 +22,10 @@ The simplest way to switch is to uninstall regular Decktation, then paste the [r
 
 Either method preserves settings and downloaded models and requires no reboot. To update the rootless variant, manually install the newer rootless ZIP. To switch back, install the [regular ZIP](https://decktation.com/Decktation.zip). The regular store catalog offers the root-enabled variant.
 
+## ARM64 devices
+
+The ZIPs above are for x86-64. For Snapdragon handhelds running ARM64 Steam, see [ARM64 builds](ARM64.md).
+
 ## Updating Decktation
 
 Decktation automatically checks for newer stable releases when you open the plugin. It does not install an update until you choose it and confirm Decky's installation prompt.

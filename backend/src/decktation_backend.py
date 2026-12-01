@@ -47,6 +47,7 @@ from controller_debug_report import collect_runtime_metadata
 from controller_debug_session import ControllerDebugSession, ACTIVE
 from review_gesture import ReviewGesture
 from plugin_update import PluginUpdater, cleanup_stale
+import platform_support
 
 # Decky plugins run outside the desktop user's login environment.  Configure
 # the PipeWire runtime before sounddevice is imported by wow_voice_chat.
@@ -290,7 +291,7 @@ def _read_button_config():
     config["transcriptionLanguage"] = _normalize_transcription_language(
         config.get("transcriptionLanguage")
     )
-    config["modelSize"] = _normalize_model_size(config.get("modelSize"))
+    config["modelSize"] = platform_support.available_model(_normalize_model_size(config.get("modelSize")))
     config["recordingIndicator"] = _normalize_recording_indicator(
         config.get("recordingIndicator")
     )
@@ -314,8 +315,8 @@ def _write_button_config(config):
     normalized_config["transcriptionLanguage"] = _normalize_transcription_language(
         normalized_config.get("transcriptionLanguage")
     )
-    normalized_config["modelSize"] = _normalize_model_size(
-        normalized_config.get("modelSize")
+    normalized_config["modelSize"] = platform_support.available_model(
+        _normalize_model_size(normalized_config.get("modelSize"))
     )
     normalized_config["recordingIndicator"] = _normalize_recording_indicator(
         normalized_config.get("recordingIndicator")
@@ -623,10 +624,9 @@ class Plugin:
             if not os.path.exists(python_bin):
                 # Fallback to finding python3 in PATH
                 import shutil
-                python_bin = shutil.which("python3")
-                if not python_bin:
-                    logger.error("No python3 found in system")
-                    return False
+                # The engine runs in the bundled interpreter, which also works
+                # when the host distribution does not install Python.
+                python_bin = shutil.which("python3") or sys.executable
 
             Plugin.listener_process = subprocess.Popen(
                 [python_bin, listener_script],
@@ -1568,6 +1568,8 @@ class Plugin:
             Plugin.model_operations += 1
         try:
             model_size = _normalize_model_size(modelSize)
+            if platform_support.available_model(model_size) != model_size:
+                raise ValueError("Whisper models are not available on ARM64.")
             config = _read_button_config()
             previous_size = config.get("modelSize", "base")
             config["modelSize"] = model_size
@@ -1945,11 +1947,17 @@ class Plugin:
     async def get_plugin_update(self, force: bool = False):
         if not isinstance(force, bool):
             return {"success": False, "error": "Could not check for updates."}
+        if platform_support.is_linux_arm64():
+            # The stable catalog only lists x86-64 packages.
+            return {"success": True, "current": plugin_version, "update_available": False,
+                    "manual_update": True, "architecture": "arm64"}
         if rootless_package:
             return {"success": True, "current": plugin_version, "update_available": False, "manual_update": True}
         return await asyncio.to_thread(Plugin.updater.check, force)
 
     async def prepare_plugin_update(self, version: str):
+        if platform_support.is_linux_arm64():
+            return {"success": False, "error": "Install a newer ARM64 ZIP manually to update."}
         if rootless_package:
             return {"success": False, "error": "Install Decktation-rootless.zip from GitHub Releases to update."}
         if Plugin.update_preparing:
@@ -2032,6 +2040,7 @@ class Plugin:
                 "model_download": (Plugin.voice_service.model_download_status()
                                    if Plugin.voice_service and model_loading else None),
                 "model_size": Plugin.voice_service.model_size if Plugin.voice_service else None,
+                "whisper_supported": not platform_support.parakeet_only(),
                 "transcribing": bool(Plugin.voice_service and getattr(Plugin.voice_service, "is_transcribing", False)),
                 "recording": Plugin.voice_service.is_recording if Plugin.voice_service else False,
                 "recording_start_count": Plugin.recording_start_count,

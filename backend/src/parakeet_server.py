@@ -4,11 +4,12 @@ import http.server
 import io
 import json
 import logging
-import os
 import threading
 import wave
 
 import numpy as np
+
+from platform_support import configure_inference_threads
 
 logger = logging.getLogger("parakeet_server")
 
@@ -86,9 +87,9 @@ def wav_to_pcm16k(data):
 
 class ParakeetEngine:
     def __init__(self, model_path):
+        threads = configure_inference_threads()  # before native threads exist
         import transcribe_cpp  # bundled pure-Python binding, needs TRANSCRIBE_LIBRARY
         self._model = transcribe_cpp.Model(str(model_path), backend="cpu")
-        threads = max(1, min(4, (os.cpu_count() or 4) // 2))
         self._session = self._model.session(n_threads=threads)
         logger.info("transcribe.cpp %s commit %s loaded %s threads=%d",
                     transcribe_cpp.native_version(), transcribe_cpp.native_commit(), model_path, threads)

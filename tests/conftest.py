@@ -19,3 +19,13 @@ sys.modules.setdefault("numpy", MagicMock())
 sys.modules.setdefault("sounddevice", MagicMock())
 sys.modules.setdefault("decky", MagicMock())
 os.environ.setdefault("DECKY_PLUGIN_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def x86_platform(monkeypatch):
+    """Run as the x86-64 package by default, including on ARM64 test hosts."""
+    import platform_support
+    monkeypatch.setattr(platform_support, "is_linux_arm64", lambda: False)

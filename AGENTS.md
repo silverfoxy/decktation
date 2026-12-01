@@ -79,6 +79,8 @@ Website tasks use the separate Astro project in `site/` and Cloudflare Worker in
 - `defaults/` contains the game preset and chat-language configuration bundled with the plugin.
 - `scripts/` contains release, catalog, Pages publishing, and manual controller/haptic tools. `tests/manual/` contains hardware-dependent probes; these are not part of the automated pytest suite.
 
+`backend/Dockerfile.arm64`, `scripts/build-arm64.sh`, and `scripts/package-arm64.py` build the separate Parakeet-only ARM64 package; `backend/src/platform_support.py` holds its runtime choices. Keep its pins in sync with `backend/Dockerfile`. See [`doc/ARM64.md`](doc/ARM64.md).
+
 The Decky build workflow is the source of truth for the installable archive. It uses the Decky CLI and validates that the bundled Python runtime, Whisper server, audio libraries, and helper binaries are present.
 
 ## Runtime behavior and configuration

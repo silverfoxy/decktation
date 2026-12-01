@@ -157,6 +157,7 @@
   "Up to date": "최신 버전",
   "Checking for updates...": "업데이트 확인 중...",
   "Install Decktation-rootless.zip from GitHub Releases to update.": "업데이트하려면 GitHub 릴리스에서 Decktation-rootless.zip을 설치하세요.",
+  "Install a newer ARM64 ZIP manually to update.": "업데이트하려면 최신 ARM64 ZIP을 수동으로 설치하세요.",
   "Check again": "다시 확인",
   "Check for updates": "업데이트 확인",
   "Decktation update available": "Decktation 업데이트 사용 가능",

@@ -31,6 +31,7 @@ from copy import deepcopy
 from controller_output import capture_output, open_output, press_a, press_b, ControllerOutputError
 from audio_runtime import ensure_audio_environment
 from clipboard_injection import temporary_clipboard
+import platform_support
 from resident_whisper import ResidentWhisper, parakeet_command
 from xtest_keyboard import prepare_xtest_keyboard, XTestKeyboardError
 
@@ -324,7 +325,7 @@ class WoWVoiceChat:
         self.channel_rememberer = channel_rememberer
         self.transcription_language = None if transcription_language in (None, "", "auto") else transcription_language
         self.spoken_punctuation = spoken_punctuation
-        self.model_size = model_size
+        self.model_size = platform_support.available_model(model_size)
         self.pending_text = None
         self._pending_timer = None
         self._pending_lock = threading.RLock()
@@ -493,6 +494,9 @@ class WoWVoiceChat:
             self.model_cancel_event.clear()
             try:
                 if self.model_size in PARAKEET_MODELS:
+                    missing = platform_support.missing_cpu_features()
+                    if missing:
+                        raise RuntimeError("This ARM64 CPU lacks required features: " + ", ".join(missing))
                     model = self._ensure_parakeet_model()
                     root = _plugin_root()
                     interpreter = root / "bin" / "runtime" / "bin" / "python3.11"

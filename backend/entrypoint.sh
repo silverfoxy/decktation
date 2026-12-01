@@ -14,7 +14,7 @@ cp out/runtime/LICENSE.txt out/licenses/runtime/LICENSE.cpython.txt
 cp src/runtime_proxy.py src/runtime_worker.py src/resident_whisper.py src/audio_runtime.py src/decktation_backend.py src/plugin_update.py src/wow_voice_chat.py src/clipboard_injection.py src/controller_listener.py src/binding_capture.py src/controller_debug_report.py src/controller_debug_session.py \
     src/haptic_feedback.py src/recording_volume.py src/status_hook.py src/xtest_keyboard.py \
     src/deck_hid.py src/gamepad_evdev.py src/gamepad_sdl.py src/controller_output.py src/controller_sdl_diagnostics.py src/legion_go.py src/legion_go_s.py src/controller_profiles.py src/telemetry.py src/convert_wow_context.py \
-    src/recording_overlay.py src/recording_overlay_manager.py src/overlay_render.py src/review_gesture.py \
+    src/recording_overlay.py src/recording_overlay_manager.py src/overlay_render.py src/review_gesture.py src/platform_support.py \
     src/parakeet_server.py out/
 
 # Omit installation-time tools, tests, and caches from the bundled Python
@@ -46,7 +46,10 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Iout/.gamescope-build \
     -lwayland-client -o out/gamescope-inject
 rm -rf out/.gamescope-build
 cp src/gamescope-input-method.xml out/licenses/gamescope-input-method-MIT.xml
-cp /whisper.cpp/build/bin/whisper-server out/
+# ARM64 packages are Parakeet-only and set this to 0 in Dockerfile.arm64.
+if [ "${DECKTATION_WHISPER:-1}" = 1 ]; then
+    cp /whisper.cpp/build/bin/whisper-server out/
+fi
 # Parakeet engine: libtranscribe plus the ggml sonames it links against.
 # Copy real files (-L) so the archive holds no symlinks.
 cp -L "$(find /transcribe.cpp/build -name libtranscribe.so | head -1)" out/lib/libtranscribe.so
@@ -54,7 +57,12 @@ for soname in libggml.so.0 libggml-base.so.0 libggml-cpu.so.0; do
     cp -L "$(find /transcribe.cpp/build -name "$soname" | head -1)" "out/lib/$soname"
 done
 cp /transcribe.cpp/LICENSE out/licenses/transcribe.cpp-MIT.txt
-cp /usr/bin/xclip out/
+cp "${DECKTATION_XCLIP:-/usr/bin/xclip}" out/xclip
+# Xt-level libraries for images whose hosts may not install them.
+if [ -n "${DECKTATION_XCLIP_LIBS:-}" ]; then
+    cp -L "$DECKTATION_XCLIP_LIBS"/*.so.* out/lib/
+    cp "$DECKTATION_XCLIP_LIBS"/../licenses/*.txt out/licenses/
+fi
 cp -L /portaudio-build/libportaudio.so out/lib/libportaudio.so.2
 cp /ydotool-src/LICENSE out/licenses/ydotool-AGPL-3.0.txt
 cp /xclip-src/COPYING out/licenses/xclip-GPL-2.0.txt

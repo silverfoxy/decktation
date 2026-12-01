@@ -21,7 +21,7 @@ shared library used by `sounddevice`:
 - Packaged license: `bin/licenses/portaudio-MIT.txt`
 
 The private interpreter under `bin/runtime` is CPython 3.11.17 from Astral's
-python-build-standalone release 20261013 (Linux x86_64 GNU). The download is
+python-build-standalone release 20261013 (Linux x86_64 or aarch64 GNU, matching the package). The download is
 SHA-256 pinned in `backend/prepare_runtime.py`. This runtime is independent of
 Decky's Python; native packages under `bin/python` target its CPython 3.11 ABI.
 
@@ -36,3 +36,7 @@ IDLE, documentation, tests and bytecode caches are omitted. Retained standard
 library modules and native extensions support the engine's HTTPS, subprocess,
 threading, audio, JSON and file-handling needs. No system Python installation
 or runtime package download is required on the device.
+
+The ARM64 package additionally includes unmodified AlmaLinux 8 builds of libXmu,
+libXt, libXext, libSM, and libICE for `xclip`. Their licenses are packaged as
+`bin/licenses/lib*.txt`.

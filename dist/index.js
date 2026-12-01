@@ -287,6 +287,7 @@
       "Up to date": "Up to date",
       "Checking for updates...": "Checking for updates...",
       "Install Decktation-rootless.zip from GitHub Releases to update.": "Install Decktation-rootless.zip from GitHub Releases to update.",
+      "Install a newer ARM64 ZIP manually to update.": "Install a newer ARM64 ZIP manually to update.",
       "Check again": "Check again",
       "Check for updates": "Check for updates",
       "Decktation update available": "Decktation update available",
@@ -828,6 +829,7 @@
       "Up to date": "Al día",
       "Checking for updates...": "Buscando actualizaciones...",
       "Install Decktation-rootless.zip from GitHub Releases to update.": "Para actualizar, instala Decktation-rootless.zip desde las publicaciones de GitHub.",
+      "Install a newer ARM64 ZIP manually to update.": "Para actualizar, instala manualmente un ZIP ARM64 más reciente.",
       "Check again": "Comprobar de nuevo",
       "Check for updates": "Buscar actualizaciones",
       "Decktation update available": "Actualización de Decktation disponible",
@@ -1168,6 +1170,7 @@
       "Up to date": "Последняя версия",
       "Checking for updates...": "Проверка обновлений...",
       "Install Decktation-rootless.zip from GitHub Releases to update.": "Для обновления установите Decktation-rootless.zip из раздела релизов GitHub.",
+      "Install a newer ARM64 ZIP manually to update.": "Для обновления установите вручную более новый ZIP для ARM64.",
       "Check again": "Проверить снова",
       "Check for updates": "Проверить обновления",
       "Decktation update available": "Доступно обновление Decktation",
@@ -1508,6 +1511,7 @@
       "Up to date": "Atualizado",
       "Checking for updates...": "Verificando atualizações...",
       "Install Decktation-rootless.zip from GitHub Releases to update.": "Para atualizar, instale Decktation-rootless.zip a partir das versões publicadas no GitHub.",
+      "Install a newer ARM64 ZIP manually to update.": "Para atualizar, instale manualmente um ZIP ARM64 mais recente.",
       "Check again": "Verificar novamente",
       "Check for updates": "Verificar atualizações",
       "Decktation update available": "Atualização do Decktation disponível",
@@ -1848,6 +1852,7 @@
       "Up to date": "Aktualna wersja",
       "Checking for updates...": "Sprawdzanie aktualizacji...",
       "Install Decktation-rootless.zip from GitHub Releases to update.": "Aby zaktualizować wtyczkę, zainstaluj Decktation-rootless.zip z sekcji wydań GitHuba.",
+      "Install a newer ARM64 ZIP manually to update.": "Aby zaktualizować wtyczkę, zainstaluj ręcznie nowszy plik ZIP dla ARM64.",
       "Check again": "Sprawdź ponownie",
       "Check for updates": "Sprawdź aktualizacje",
       "Decktation update available": "Dostępna aktualizacja Decktation",
@@ -2188,6 +2193,7 @@
       "Up to date": "최신 버전",
       "Checking for updates...": "업데이트 확인 중...",
       "Install Decktation-rootless.zip from GitHub Releases to update.": "업데이트하려면 GitHub 릴리스에서 Decktation-rootless.zip을 설치하세요.",
+      "Install a newer ARM64 ZIP manually to update.": "업데이트하려면 최신 ARM64 ZIP을 수동으로 설치하세요.",
       "Check again": "다시 확인",
       "Check for updates": "업데이트 확인",
       "Decktation update available": "Decktation 업데이트 사용 가능",
@@ -2528,6 +2534,7 @@
       "Up to date": "最新です",
       "Checking for updates...": "更新を確認中...",
       "Install Decktation-rootless.zip from GitHub Releases to update.": "更新するには、GitHub Releases から Decktation-rootless.zip をインストールしてください。",
+      "Install a newer ARM64 ZIP manually to update.": "更新するには、新しい ARM64 版 ZIP を手動でインストールしてください。",
       "Check again": "再確認",
       "Check for updates": "更新を確認",
       "Decktation update available": "Decktationの更新が利用可能",
@@ -2868,6 +2875,7 @@
       "Up to date": "Aktuell",
       "Checking for updates...": "Updates werden gesucht...",
       "Install Decktation-rootless.zip from GitHub Releases to update.": "Installiere zum Aktualisieren Decktation-rootless.zip aus den GitHub-Releases.",
+      "Install a newer ARM64 ZIP manually to update.": "Installiere zum Aktualisieren manuell ein neueres ARM64-ZIP.",
       "Check again": "Erneut prüfen",
       "Check for updates": "Nach Updates suchen",
       "Decktation update available": "Decktation-Update verfügbar",
@@ -3208,6 +3216,7 @@
       "Up to date": "À jour",
       "Checking for updates...": "Recherche de mises à jour...",
       "Install Decktation-rootless.zip from GitHub Releases to update.": "Pour mettre à jour, installez Decktation-rootless.zip depuis les versions publiées sur GitHub.",
+      "Install a newer ARM64 ZIP manually to update.": "Pour mettre à jour, installez manuellement un ZIP ARM64 plus récent.",
       "Check again": "Vérifier à nouveau",
       "Check for updates": "Rechercher des mises à jour",
       "Decktation update available": "Mise à jour de Decktation disponible",
@@ -3548,6 +3557,7 @@
       "Up to date": "已是最新版本",
       "Checking for updates...": "正在检查更新...",
       "Install Decktation-rootless.zip from GitHub Releases to update.": "要更新，请从 GitHub 的发布页面安装 Decktation-rootless.zip。",
+      "Install a newer ARM64 ZIP manually to update.": "要更新，请手动安装较新的 ARM64 ZIP。",
       "Check again": "再次检查",
       "Check for updates": "检查更新",
       "Decktation update available": "Decktation 有可用更新",
@@ -13089,6 +13099,7 @@
                             ? `${t("Recording controller input")} · ${controllerSeconds} ${t("seconds remaining")}`
                             : t("Start 30-second capture");
         const [modelSize, setModelSize] = React.useState("base");
+        const [whisperSupported, setWhisperSupported] = React.useState(true);
         const [modelTypeView, setModelTypeView] = React.useState("whisper");
         React.useEffect(() => { setModelTypeView(modelTypeOf(modelSize)); }, [modelSize]);
         const [transcriptionLanguage, setTranscriptionLanguage] = React.useState("auto");
@@ -13297,6 +13308,7 @@
                             : null);
                         setModelLoading(result.model_loading === true || modelChangeInFlight.current);
                         setModelDownload(result.model_download || null);
+                        setWhisperSupported(result.whisper_supported !== false);
                         if (result.model_size)
                             setModelSize(result.model_size);
                         setModelStage(result.model_stage === "downloading" ? "downloading" : result.model_loading ? "loading" : "idle");
@@ -13773,8 +13785,9 @@
                             React__default["default"].createElement("div", null, t("Version {version}", { version: updateInfo?.current || version }))),
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement("div", { role: "status" }, updateError || (updateInfo?.success ?
-                                updateInfo.manual_update ? t("Install Decktation-rootless.zip from GitHub Releases to update.")
-                                    : updateInfo.update_available ? t("Update available: {version}", { version: updateInfo.version }) : t("Up to date") : t("Checking for updates...")))),
+                                updateInfo.architecture === "arm64" ? t("Install a newer ARM64 ZIP manually to update.")
+                                    : updateInfo.manual_update ? t("Install Decktation-rootless.zip from GitHub Releases to update.")
+                                        : updateInfo.update_available ? t("Update available: {version}", { version: updateInfo.version }) : t("Up to date") : t("Checking for updates...")))),
                         updateInfo?.success && updateInfo.update_available && React__default["default"].createElement(React__default["default"].Fragment, null,
                             React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                                 React__default["default"].createElement("div", null,
@@ -14083,7 +14096,7 @@
                             option.data === activePreset ? "✓ " : "",
                             t(String(option.label)))))),
                 page === "model" && React__default["default"].createElement(React__default["default"].Fragment, null,
-                    React__default["default"].createElement(deckyFrontendLib.PanelSection, { title: t("Model type") }, MODEL_TYPES.map(type => React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, { key: type.data },
+                    React__default["default"].createElement(deckyFrontendLib.PanelSection, { title: t("Model type") }, MODEL_TYPES.filter(type => whisperSupported || type.data !== "whisper").map(type => React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, { key: type.data },
                         React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", onClick: () => setModelTypeView(type.data) },
                             type.data === modelTypeView ? "✓ " : "",
                             t(type.label))))),
