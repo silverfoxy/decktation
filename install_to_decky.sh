@@ -68,6 +68,7 @@ cp "$SOURCE_DIR/backend/src/recording_overlay.py" "$PLUGIN_DIR/bin/"
 cp "$SOURCE_DIR/backend/src/recording_overlay_manager.py" "$PLUGIN_DIR/bin/"
 cp "$SOURCE_DIR/backend/src/overlay_render.py" "$PLUGIN_DIR/bin/"
 cp "$SOURCE_DIR/backend/src/review_gesture.py" "$PLUGIN_DIR/bin/"
+cp "$SOURCE_DIR/backend/src/platform_support.py" "$PLUGIN_DIR/bin/"
 cp "$SOURCE_DIR/defaults/game_presets.json" "$PLUGIN_DIR/"
 cp "$SOURCE_DIR/defaults/channel_languages.json" "$PLUGIN_DIR/"
 cp "$SOURCE_DIR/package.json" "$PLUGIN_DIR/"
@@ -128,7 +129,13 @@ else
     echo "✗ numpy missing!"
 fi
 
-if [ -x "$PLUGIN_DIR/bin/whisper-server" ]; then
+if [ "$(uname -m)" = aarch64 ]; then
+    if [ -f "$PLUGIN_DIR/bin/lib/libtranscribe.so" ]; then
+        echo "✓ Parakeet engine installed"
+    else
+        echo "✗ libtranscribe.so missing; install from a built ARM64 package"
+    fi
+elif [ -x "$PLUGIN_DIR/bin/whisper-server" ]; then
     echo "✓ whisper.cpp server installed"
 else
     echo "✗ whisper-server missing; install from a built Decktation package"

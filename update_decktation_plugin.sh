@@ -80,6 +80,7 @@ sudo cp "$SOURCE_DIR/backend/src/recording_overlay.py" "$PLUGIN_DIR/bin/"
 sudo cp "$SOURCE_DIR/backend/src/recording_overlay_manager.py" "$PLUGIN_DIR/bin/"
 sudo cp "$SOURCE_DIR/backend/src/overlay_render.py" "$PLUGIN_DIR/bin/"
 sudo cp "$SOURCE_DIR/backend/src/review_gesture.py" "$PLUGIN_DIR/bin/"
+sudo cp "$SOURCE_DIR/backend/src/platform_support.py" "$PLUGIN_DIR/bin/"
 
 # Copy the interpreter and its prebuilt native wheels as one ABI-matched unit.
 echo "  → Private Python runtime..."

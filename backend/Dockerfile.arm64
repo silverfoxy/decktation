@@ -1,0 +1,126 @@
+# Parakeet-only Linux ARM64 runtime. holo-base is published for amd64 only, so
+# build against glibc 2.28 to run on SteamOS ARM and other ARM64 distributions.
+# Keep these pins in sync with Dockerfile.
+FROM quay.io/pypa/manylinux_2_28_aarch64:2026.11.21-1
+
+ARG YDOTOOL_COMMIT=57ba7d0af525e82da2de0e275d169477f293b197
+ARG TRANSCRIBE_CPP_COMMIT=4d7c1ccefd39e5a9ea36cca5f8fefc6dcc14b99b
+ARG SDL_COMMIT=829a65d769d935c4852f8159e964312c0957260a
+ARG XCLIP_COMMIT=9aa7090c3b8b437c6489edca32ae43d82e0c1281
+
+ENV PATH=/opt/python/cp311-cp311/bin:$PATH \
+    DECKTATION_WHISPER=0 \
+    DECKTATION_XCLIP=/xclip-build/xclip \
+    DECKTATION_XCLIP_LIBS=/xclip-build/lib
+
+# The image omits package docs; the reinstall restores license files.
+RUN dnf install -y alsa-lib-devel libXmu-devel libusbx-devel systemd-devel wayland-devel \
+    && dnf reinstall -y --setopt=tsflags= libXmu libXt libXext libSM libICE \
+    && dnf clean all \
+    && command -v strip \
+    && command -v wayland-scanner \
+    && cmake --version
+
+# SDL is built for controller input only, as in Dockerfile.
+RUN git init /sdl-src \
+    && git -C /sdl-src remote add origin https://github.com/libsdl-org/SDL.git \
+    && git -C /sdl-src fetch --depth 1 origin "${SDL_COMMIT}" \
+    && git -C /sdl-src checkout --detach FETCH_HEAD \
+    && cmake -S /sdl-src -B /sdl-build \
+        -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=ON -DSDL_STATIC=OFF \
+        -DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_VIDEO=OFF -DSDL_AUDIO=OFF \
+        -DSDL_RENDER=OFF -DSDL_GPU=OFF -DSDL_CAMERA=OFF \
+        -DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF \
+    && cmake --build /sdl-build -j2
+
+RUN git clone --depth 1 --branch v19.7.0 https://github.com/PortAudio/portaudio.git /portaudio-src \
+    && cmake -S /portaudio-src -B /portaudio-build \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+        -DPA_BUILD_SHARED=ON -DPA_BUILD_STATIC=OFF \
+        -DPA_USE_ALSA=ON -DPA_USE_JACK=OFF -DPA_BUILD_EXAMPLES=OFF -DPA_BUILD_TESTS=OFF \
+    && cmake --build /portaudio-build -j2
+
+COPY prepare_runtime.py /tmp/decktation-prepare-runtime.py
+RUN python3 /tmp/decktation-prepare-runtime.py /runtime/interpreter
+
+COPY src/requirements.txt /tmp/decktation-requirements.txt
+
+RUN mkdir -p /runtime/wheels /runtime/python \
+    && python3 -m pip download \
+        --no-cache-dir \
+        --no-deps \
+        --only-binary=:all: \
+        --dest=/runtime/wheels \
+        --implementation=cp \
+        --python-version=311 \
+        --abi=cp311 \
+        --platform=manylinux_2_28_aarch64 \
+        --platform=manylinux_2_27_aarch64 \
+        --platform=manylinux_2_17_aarch64 \
+        --platform=manylinux2014_aarch64 \
+        -r /tmp/decktation-requirements.txt \
+    && for wheel in /runtime/wheels/*.whl; do \
+        python3 -m zipfile -e "$wheel" /runtime/python; \
+    done \
+    && for data_dir in /runtime/python/*.data; do \
+        [ -d "$data_dir" ] || continue; \
+        [ ! -d "$data_dir/purelib" ] || cp -a "$data_dir/purelib/." /runtime/python/; \
+        [ ! -d "$data_dir/platlib" ] || cp -a "$data_dir/platlib/." /runtime/python/; \
+        rm -rf "$data_dir"; \
+    done
+
+RUN git init /ydotool-src \
+    && git -C /ydotool-src remote add origin https://github.com/ReimuNotMoe/ydotool.git \
+    && git -C /ydotool-src fetch --depth 1 origin "${YDOTOOL_COMMIT}" \
+    && git -C /ydotool-src checkout --detach FETCH_HEAD \
+    && mkdir -p /ydotool-build \
+    && cc -std=c99 -O2 -D_DEFAULT_SOURCE -DVERSION='"v1.0.4"' \
+        -o /ydotool-build/ydotoold /ydotool-src/Daemon/ydotoold.c \
+    && cc -std=c99 -O2 -D_DEFAULT_SOURCE -DVERSION='"v1.0.4"' \
+        -I/ydotool-src/Client \
+        -o /ydotool-build/ydotool \
+        /ydotool-src/Client/ydotool.c \
+        /ydotool-src/Client/tool_click.c \
+        /ydotool-src/Client/tool_mousemove.c \
+        /ydotool-src/Client/tool_type.c \
+        /ydotool-src/Client/tool_key.c
+
+# SteamOS supplies xclip's libXmu chain on x86. Bundle it here; the old-style
+# RPATH also covers the bundled libraries' own dependencies.
+RUN git init /xclip-src \
+    && git -C /xclip-src remote add origin https://github.com/astrand/xclip.git \
+    && git -C /xclip-src fetch --depth 1 origin "${XCLIP_COMMIT}" \
+    && git -C /xclip-src checkout --detach FETCH_HEAD \
+    && mkdir -p /xclip-build/lib \
+    && cc -O2 -D_GNU_SOURCE -DPACKAGE_NAME='"xclip"' -DPACKAGE_VERSION='"0.13"' -DHAVE_ICONV=1 \
+        -o /xclip-build/xclip /xclip-src/xclip.c /xclip-src/xclib.c /xclip-src/xcprint.c \
+        -lXmu -lX11 -Wl,--disable-new-dtags,-rpath,'$ORIGIN/lib' \
+    && for library in libXmu.so.6 libXt.so.6 libXext.so.6 libSM.so.6 libICE.so.6; do \
+        cp -L "/usr/lib64/$library" /xclip-build/lib/ || exit 1; \
+    done \
+    && mkdir -p /xclip-build/licenses \
+    && for package in libXmu libXt libXext libSM libICE; do \
+        cat $(rpm -ql $package | grep -E '/(COPYING|LICENSE)[^/]*$') > "/xclip-build/licenses/$package.txt" \
+            && [ -s "/xclip-build/licenses/$package.txt" ] || exit 1; \
+    done
+
+# Parakeet engine: transcribe.cpp v0.4.1 on CPU. Snapdragon 8 Gen 2 and newer
+# (including 8 Gen 3 and 8 Elite) provide dotprod, fp16 and i8mm. SVE is left
+# out: Snapdragon kernels and firmware commonly disable it.
+RUN git init /transcribe.cpp \
+    && git -C /transcribe.cpp remote add origin https://github.com/handy-computer/transcribe.cpp.git \
+    && git -C /transcribe.cpp fetch --depth 1 origin "${TRANSCRIBE_CPP_COMMIT}" \
+    && git -C /transcribe.cpp checkout --detach FETCH_HEAD \
+    && cmake -S /transcribe.cpp -B /transcribe.cpp/build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DTRANSCRIBE_BUILD_SHARED=ON \
+        -DTRANSCRIBE_VULKAN=OFF \
+        -DTRANSCRIBE_USE_SYSTEM_BLAS=OFF \
+        -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16+i8mm \
+        -DTRANSCRIBE_BUILD_TESTS=OFF \
+        -DTRANSCRIBE_BUILD_EXAMPLES=OFF \
+        -DTRANSCRIBE_INSTALL=OFF \
+        -DCMAKE_BUILD_RPATH_USE_ORIGIN=ON \
+    && cmake --build /transcribe.cpp/build --config Release -j2
+
+ENTRYPOINT ["/backend/entrypoint.sh"]

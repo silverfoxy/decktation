@@ -157,6 +157,7 @@
   "Up to date": "Al día",
   "Checking for updates...": "Buscando actualizaciones...",
   "Install Decktation-rootless.zip from GitHub Releases to update.": "Para actualizar, instala Decktation-rootless.zip desde las publicaciones de GitHub.",
+  "Install a newer ARM64 ZIP manually to update.": "Para actualizar, instala manualmente un ZIP ARM64 más reciente.",
   "Check again": "Comprobar de nuevo",
   "Check for updates": "Buscar actualizaciones",
   "Decktation update available": "Actualización de Decktation disponible",

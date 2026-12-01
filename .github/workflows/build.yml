@@ -199,3 +199,33 @@ jobs:
             echo "- Commit: \`$GITHUB_SHA\`"
             echo "- [Download the ready-to-install plugin ZIP]($ARTIFACT_URL) from this Actions run. GitHub sign-in is required."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Experimental package for Linux ARM64 handhelds; see doc/ARM64.md.
+  build-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set development version for branch and PR builds
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        env:
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BUILD_NAME: ${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref_name }}
+        run: |
+          BASE_VERSION="$(node scripts/release-version.mjs print)"
+          DEV_VERSION="$(node scripts/release-version.mjs next-dev "$BASE_VERSION" "$COMMIT_SHA" "$BUILD_NAME")"
+          node scripts/release-version.mjs set "$DEV_VERSION"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install --ignore-scripts
+      - run: npm run build
+      - name: Build and validate the ARM64 package
+        run: ./scripts/build-arm64.sh --output build-output/Decktation-arm64.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Decktation-arm64.zip
+          path: build-output/Decktation-arm64.zip
+          archive: false
+          retention-days: 30

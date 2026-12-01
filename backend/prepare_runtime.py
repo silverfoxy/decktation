@@ -5,6 +5,7 @@ Build-time only. No downloads, pip, or system installation happen on the Deck.
 import argparse
 import hashlib
 import json
+import platform
 import shutil
 import subprocess
 import tarfile
@@ -14,10 +15,16 @@ from pathlib import Path
 
 VERSION = '3.11.17'
 BUILD = '20261013'
+# The build container's architecture selects the pinned archive.
+SHA256S = {
+    'x86_64': '846bf682e2b67393f2affa5e5c0994e446abc3a7cc5bb699890c36346823644c',
+    'aarch64': '643954c07b04c18e215f812691cd5fa15d924fec1f3a5fdd9c1789484382ac24',
+}
+ARCH = 'aarch64' if platform.machine() in ('aarch64', 'arm64') else 'x86_64'
 URL = ('https://github.com/astral-sh/python-build-standalone/releases/download/'
        + BUILD + '/cpython-' + VERSION + '%2B' + BUILD
-       + '-x86_64-unknown-linux-gnu-install_only.tar.gz')
-SHA256 = '846bf682e2b67393f2affa5e5c0994e446abc3a7cc5bb699890c36346823644c'
+       + '-' + ARCH + '-unknown-linux-gnu-install_only.tar.gz')
+SHA256 = SHA256S[ARCH]
 
 
 def prepare(archive, destination):

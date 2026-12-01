@@ -480,6 +480,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
         ? `${t("Recording controller input")} · ${controllerSeconds} ${t("seconds remaining")}`
         : t("Start 30-second capture");
 	const [modelSize, setModelSize] = useState<string>("base");
+	const [whisperSupported, setWhisperSupported] = useState(true);
 	const [modelTypeView, setModelTypeView] = useState<ModelType["data"]>("whisper");
 	useEffect(() => { setModelTypeView(modelTypeOf(modelSize)); }, [modelSize]);
 	const [transcriptionLanguage, setTranscriptionLanguage] = useState<string>("auto");
@@ -679,6 +680,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 					);
 					setModelLoading(result.model_loading === true || modelChangeInFlight.current);
 					setModelDownload(result.model_download || null);
+					setWhisperSupported(result.whisper_supported !== false);
 					if (result.model_size) setModelSize(result.model_size);
 					setModelStage(result.model_stage === "downloading" ? "downloading" : result.model_loading ? "loading" : "idle");
                     setTranscribing(result.transcribing === true);
@@ -1069,7 +1071,8 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
                     <PanelSection title={t("Updates")}>
                         <PanelSectionRow><div>{t("Version {version}", {version: updateInfo?.current || pluginVersion})}</div></PanelSectionRow>
                         <PanelSectionRow><div role="status">{updateError || (updateInfo?.success ?
-                            updateInfo.manual_update ? t("Install Decktation-rootless.zip from GitHub Releases to update.")
+                            updateInfo.architecture === "arm64" ? t("Install a newer ARM64 ZIP manually to update.")
+                                : updateInfo.manual_update ? t("Install Decktation-rootless.zip from GitHub Releases to update.")
                                 : updateInfo.update_available ? t("Update available: {version}", {version: updateInfo.version}) : t("Up to date") : t("Checking for updates..."))}</div></PanelSectionRow>
                         {updateInfo?.success && updateInfo.update_available && <>
                             <PanelSectionRow><div>{updateInfo.current} → {updateInfo.version}</div></PanelSectionRow>
@@ -1274,7 +1277,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 					}}>{option.data === activePreset ? "✓ " : ""}{t(String(option.label))}</ButtonItem></PanelSectionRow>)}
 				</PanelSection>}
 				{page === "model" && <><PanelSection title={t("Model type")}>
-					{MODEL_TYPES.map(type => <PanelSectionRow key={type.data}><ButtonItem layout="below" onClick={() => setModelTypeView(type.data)}>{type.data === modelTypeView ? "✓ " : ""}{t(type.label)}</ButtonItem></PanelSectionRow>)}
+					{MODEL_TYPES.filter(type => whisperSupported || type.data !== "whisper").map(type => <PanelSectionRow key={type.data}><ButtonItem layout="below" onClick={() => setModelTypeView(type.data)}>{type.data === modelTypeView ? "✓ " : ""}{t(type.label)}</ButtonItem></PanelSectionRow>)}
 				</PanelSection>
 				<PanelSection title={t("Model variant")}>
 					{rpcError && <PanelSectionRow><div role="alert">{rpcError}</div></PanelSectionRow>}

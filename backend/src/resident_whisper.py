@@ -26,7 +26,9 @@ def server_command(binary, model, port, use_gpu):
 
 
 def parakeet_command(interpreter, script, model, port):
-    return ['/usr/bin/python3', str(Path(__file__).resolve()), str(interpreter), str(script),
+    # The bundled interpreter also runs the launcher, so Parakeet does not
+    # depend on the host distribution providing Python.
+    return [str(interpreter), str(Path(__file__).resolve()), str(interpreter), str(script),
             '--model', str(model), '--host', '127.0.0.1', '--port', str(port)]
 
 

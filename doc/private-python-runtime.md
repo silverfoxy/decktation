@@ -21,7 +21,7 @@ status. There is no silent fallback to an incompatible system interpreter.
 
 ## Packaging and maintenance
 
-`backend/prepare_runtime.py` downloads a fixed Linux x86_64 CPython build,
+`backend/prepare_runtime.py` downloads a fixed Linux CPython build for the build architecture (x86_64 or aarch64),
 verifies its SHA-256 and creates the reduced runtime. The Docker build downloads
 matching CPython 3.11 wheels and tests native imports with the shipped
 interpreter. The entrypoint copies both into the ZIP. The runtime contains no

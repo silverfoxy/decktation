@@ -7,6 +7,17 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- Experimental Linux ARM64 package for Snapdragon 8 Gen 2 and newer handhelds
+  running ARM64 Steam and Decky Loader. It includes the Parakeet engine only.
+  A saved Whisper model changes to Parakeet V3. Update this package manually.
+- On ARM64, Parakeet avoids the processor's efficiency cores.
+
+### Changed
+
+- Parakeet no longer needs Python from the host operating system.
+
 ## [0.3.31] - 2026-11-29
 
 ### Added
