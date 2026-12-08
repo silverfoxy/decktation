@@ -1,4 +1,6 @@
-FROM ghcr.io/steamdeckhomebrew/holo-base:latest
+# Build against the SteamOS 3.7 runtime ABI, not a moving base image.
+# The v0.3.31 latest image introduced GLIBC_2.43 symbols absent on SteamOS.
+FROM ghcr.io/steamdeckhomebrew/holo-base:3.7.20@sha256:a0dd426efdb6add89648ce7c6fcd1a59ac0383da20146bff0f59ccaca3a902e2
 
 ARG YDOTOOL_COMMIT=57ba7d0af525e82da2de0e275d169477f293b197
 ARG WHISPER_CPP_COMMIT=f24588a272ae8e23280d9c220536437164e6ed28
