@@ -126,6 +126,7 @@ jobs:
       - name: Validate artifact
         run: |
           unzip -t build-output/decktation.zip
+          python3 scripts/check-glibc-compat.py build-output/decktation.zip --max-glibc 2.38
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/ydotoold'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/gamescope-inject'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/licenses/gamescope-input-method-MIT.xml'
