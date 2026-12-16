@@ -84,8 +84,15 @@ def _run(action, expected_focus=0, delay=0, hold=0):
         enter = keycode(0xff0d)  # XK_Return
         control = keycode(0xffe3)  # XK_Control_L
         v = keycode(ord("v"))
-        if action == "enter":
-            sequence = [(enter, 1, 0), (enter, 0, 30)]
+        if action in ("enter", "ctrl_enter", "shift_enter", "ctrl_shift_enter"):
+            modifiers = []
+            if action in ("ctrl_enter", "ctrl_shift_enter"):
+                modifiers.append(control)
+            if action in ("shift_enter", "ctrl_shift_enter"):
+                modifiers.append(keycode(0xffe1))  # XK_Shift_L
+            sequence = ([(code, 1, 0) for code in modifiers] +
+                        [(enter, 1, 0), (enter, 0, 30)] +
+                        [(code, 0, 0) for code in reversed(modifiers)])
         elif action == "paste":
             sequence = [(control, 1, 0), (v, 1, 0), (v, 0, 30), (control, 0, 0)]
         elif action in ("probe", "type"):

@@ -290,5 +290,11 @@
   "Casual chat formatting": "일상적인 채팅 서식",
   "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "첫 글자를 소문자로 바꾸고 자동으로 추가된 끝 마침표를 제거합니다. 끄면 받아쓰기의 대소문자와 문장 부호를 유지합니다.",
   "On": "켜짐",
-  "Off": "꺼짐"
+  "Off": "꺼짐",
+  "Open chat with": "채팅 열기 키",
+  "Profile default": "프로필 기본값",
+  "Ctrl+Enter": "Ctrl+Enter",
+  "Shift+Enter": "Shift+Enter",
+  "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
+  "None (chat already open)": "없음 (채팅이 이미 열림)"
 }

@@ -79,6 +79,32 @@ def commands(mock_run):
     return [entry.args[0][1:] for entry in mock_run.call_args_list]
 
 
+@pytest.mark.parametrize("key, expected", [
+    ("enter", ENTER), ("ctrl_enter", ["key", "29:1", "28:1", "28:0", "29:0"]),
+    ("shift_enter", ["key", "42:1", "28:1", "28:0", "42:0"]),
+    ("ctrl_shift_enter", ["key", "29:1", "42:1", "28:1", "28:0", "42:0", "29:0"]),
+    (None, None),
+])
+@patch("subprocess.run")
+def test_channel_open_key_ydotool_preserves_command_and_submit(mock_run, key, expected):
+    mock_run.return_value = MagicMock(returncode=0)
+    preset = {**WOW_PRESET, "channel_open_keys": {"party": key}}
+    assert make_service(preset).send_to_wow_chat("hello", channel="party")
+    assert commands(mock_run) == ([expected] if expected else []) + [PASTE, ENTER]
+    assert PASTED_TEXT == ["/p hello"]
+
+
+@pytest.mark.parametrize("key, action", [("ctrl_enter", "ctrl_enter"),
+                                             ("shift_enter", "shift_enter"),
+                                             ("ctrl_shift_enter", "ctrl_shift_enter"), (None, None)])
+def test_channel_open_key_xtest_uses_selected_shortcut(monkeypatch, key, action):
+    keyboard = MagicMock()
+    monkeypatch.setattr("wow_voice_chat.prepare_xtest_keyboard", MagicMock(return_value=keyboard))
+    preset = {**WOW_PRESET, "channel_open_keys": {"party": key}}
+    assert WoWVoiceChat(preset=preset, lazy_load=True, keyboard_backend="xtest").send_to_wow_chat("hello", channel="party")
+    assert keyboard.call_args_list == ([call(action)] if action else []) + [call("paste"), call("enter")]
+
+
 class TestWoWSendBehavior:
     @patch("subprocess.run")
     def test_say_opens_pastes_and_sends(self, mock_run):

@@ -290,5 +290,11 @@
   "Casual chat formatting": "カジュアルなチャット書式",
   "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "先頭の文字を小文字にし、自動で付いた末尾のピリオドを削除します。オフにすると、文字起こしの大文字・小文字と句読点を保持します。",
   "On": "オン",
-  "Off": "オフ"
+  "Off": "オフ",
+  "Open chat with": "チャットを開くキー",
+  "Profile default": "プロファイルの既定値",
+  "Ctrl+Enter": "Ctrl+Enter",
+  "Shift+Enter": "Shift+Enter",
+  "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
+  "None (chat already open)": "なし（チャットは開いています）"
 }

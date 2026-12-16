@@ -48,7 +48,7 @@
     var _manifest = {"name":"Decktation","version":"0.3.31","author":"silverfoxy","flags":["root"],"api_version":1,"publish":{"tags":["voice","dictation","speech-to-text","input","chat","gaming","accessibility"],"description":"Push-to-talk dictation for Steam Deck. Context-aware speech-to-text using whisper.cpp.","image":"https://raw.githubusercontent.com/silverfoxy/decktation/master/store-card.png"}};
 
     const manifest = _manifest;
-    const API_VERSION = 2;
+    const API_VERSION = 3;
     if (!manifest?.name) {
         throw new Error('[@decky/api]: Failed to find plugin manifest.');
     }
@@ -71,6 +71,7 @@
     const callable = api.callable;
     api.addEventListener;
     api.removeEventListener;
+    api.tabsHook;
     const routerHook = api.routerHook;
     const toaster = api.toaster;
     api.openFilePicker;
@@ -418,7 +419,13 @@
       "Casual chat formatting": "Casual chat formatting",
       "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.",
       On: On$9,
-      Off: Off$9
+      Off: Off$9,
+      "Open chat with": "Open chat with",
+      "Profile default": "Profile default",
+      "Ctrl+Enter": "Ctrl+Enter",
+      "Shift+Enter": "Shift+Enter",
+      "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
+      "None (chat already open)": "None (chat already open)"
     };
 
     var af = "Afrikaans";
@@ -961,7 +968,13 @@
       "Casual chat formatting": "Formato de chat informal",
       "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "Convierte la primera letra a minúscula y elimina los puntos finales automáticos. Desactívalo para conservar las mayúsculas y la puntuación de la transcripción.",
       On: On$8,
-      Off: Off$8
+      Off: Off$8,
+      "Open chat with": "Abrir chat con",
+      "Profile default": "Predeterminado del perfil",
+      "Ctrl+Enter": "Ctrl+Intro",
+      "Shift+Enter": "Mayús+Intro",
+      "Ctrl+Shift+Enter": "Ctrl+Mayús+Intro",
+      "None (chat already open)": "Ninguno (chat ya abierto)"
     };
 
     var Back$7 = "Назад";
@@ -1301,7 +1314,13 @@
       "Casual chat formatting": "Неформальное оформление чата",
       "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "Делает первую букву строчной и удаляет автоматические точки в конце. Отключите, чтобы сохранить регистр и пунктуацию расшифровки.",
       On: On$7,
-      Off: Off$7
+      Off: Off$7,
+      "Open chat with": "Открыть чат с помощью",
+      "Profile default": "По умолчанию для профиля",
+      "Ctrl+Enter": "Ctrl+Enter",
+      "Shift+Enter": "Shift+Enter",
+      "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
+      "None (chat already open)": "Нет (чат уже открыт)"
     };
 
     var Back$6 = "Voltar";
@@ -1641,7 +1660,13 @@
       "Casual chat formatting": "Formatação de chat informal",
       "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "Converte a primeira letra em minúscula e remove os pontos finais automáticos. Desative para preservar as maiúsculas e a pontuação da transcrição.",
       On: On$6,
-      Off: Off$6
+      Off: Off$6,
+      "Open chat with": "Abrir chat com",
+      "Profile default": "Padrão do perfil",
+      "Ctrl+Enter": "Ctrl+Enter",
+      "Shift+Enter": "Shift+Enter",
+      "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
+      "None (chat already open)": "Nenhum (chat já aberto)"
     };
 
     var Back$5 = "Wstecz";
@@ -1981,7 +2006,13 @@
       "Casual chat formatting": "Swobodne formatowanie czatu",
       "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "Zmienia pierwszą literę na małą i usuwa automatyczne kropki końcowe. Wyłącz, aby zachować wielkie litery i interpunkcję transkrypcji.",
       On: On$5,
-      Off: Off$5
+      Off: Off$5,
+      "Open chat with": "Otwórz czat za pomocą",
+      "Profile default": "Domyślne dla profilu",
+      "Ctrl+Enter": "Ctrl+Enter",
+      "Shift+Enter": "Shift+Enter",
+      "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
+      "None (chat already open)": "Brak (czat już otwarty)"
     };
 
     var Back$4 = "뒤로";
@@ -2321,7 +2352,13 @@
       "Casual chat formatting": "일상적인 채팅 서식",
       "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "첫 글자를 소문자로 바꾸고 자동으로 추가된 끝 마침표를 제거합니다. 끄면 받아쓰기의 대소문자와 문장 부호를 유지합니다.",
       On: On$4,
-      Off: Off$4
+      Off: Off$4,
+      "Open chat with": "채팅 열기 키",
+      "Profile default": "프로필 기본값",
+      "Ctrl+Enter": "Ctrl+Enter",
+      "Shift+Enter": "Shift+Enter",
+      "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
+      "None (chat already open)": "없음 (채팅이 이미 열림)"
     };
 
     var Back$3 = "戻る";
@@ -2661,7 +2698,13 @@
       "Casual chat formatting": "カジュアルなチャット書式",
       "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "先頭の文字を小文字にし、自動で付いた末尾のピリオドを削除します。オフにすると、文字起こしの大文字・小文字と句読点を保持します。",
       On: On$3,
-      Off: Off$3
+      Off: Off$3,
+      "Open chat with": "チャットを開くキー",
+      "Profile default": "プロファイルの既定値",
+      "Ctrl+Enter": "Ctrl+Enter",
+      "Shift+Enter": "Shift+Enter",
+      "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
+      "None (chat already open)": "なし（チャットは開いています）"
     };
 
     var Back$2 = "Zurück";
@@ -3001,7 +3044,13 @@
       "Casual chat formatting": "Lockere Chatformatierung",
       "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "Schreibt den ersten Buchstaben klein und entfernt automatische Schlusspunkte. Ausschalten, um Großschreibung und Zeichensetzung der Transkription beizubehalten.",
       On: On$2,
-      Off: Off$2
+      Off: Off$2,
+      "Open chat with": "Chat öffnen mit",
+      "Profile default": "Profilstandard",
+      "Ctrl+Enter": "Strg+Enter",
+      "Shift+Enter": "Umschalt+Enter",
+      "Ctrl+Shift+Enter": "Strg+Umschalt+Enter",
+      "None (chat already open)": "Keine (Chat bereits geöffnet)"
     };
 
     var Back$1 = "Retour";
@@ -3341,7 +3390,13 @@
       "Casual chat formatting": "Mise en forme du chat informel",
       "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "Met la première lettre en minuscule et supprime les points finaux automatiques. Désactivez pour conserver les majuscules et la ponctuation de la transcription.",
       On: On$1,
-      Off: Off$1
+      Off: Off$1,
+      "Open chat with": "Ouvrir le chat avec",
+      "Profile default": "Valeur par défaut du profil",
+      "Ctrl+Enter": "Ctrl+Entrée",
+      "Shift+Enter": "Maj+Entrée",
+      "Ctrl+Shift+Enter": "Ctrl+Maj+Entrée",
+      "None (chat already open)": "Aucune (chat déjà ouvert)"
     };
 
     var Back = "返回";
@@ -3681,7 +3736,13 @@
       "Casual chat formatting": "休闲聊天格式",
       "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "将首字母转为小写并移除自动添加的句末句点。关闭以保留转录的大小写和标点。",
       On: On,
-      Off: Off
+      Off: Off,
+      "Open chat with": "打开聊天快捷键",
+      "Profile default": "配置默认值",
+      "Ctrl+Enter": "Ctrl+Enter",
+      "Shift+Enter": "Shift+Enter",
+      "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
+      "None (chat already open)": "无（聊天已打开）"
     };
 
     const catalogs = { en: en$1, es, ru, pt, pl, ko, ja, de, fr, zh };
@@ -12302,6 +12363,19 @@
                         React__default["default"].createElement("h2", null, title(selected)),
                         React__default["default"].createElement("div", { className: "field" },
                             React__default["default"].createElement(EditorTextField, { label: t("Chat command"), value: profile.channels[selected] || "", disabled: disabled, description: t('Include a space after the chat command, for example "/p ". Leave empty to type without a channel command.'), onChange: event => update({ ...profile, channels: { ...profile.channels, [selected]: event.target.value } }) })),
+                        React__default["default"].createElement(deckyFrontendLib.Focusable, { className: "inline", "flow-children": "row", "data-nav-row": true },
+                            React__default["default"].createElement("span", null, t("Open chat with")),
+                            React__default["default"].createElement(deckyFrontendLib.Dropdown, { menuLabel: t("Open chat with"), disabled: disabled, selectedOption: profile.channel_open_keys && Object.prototype.hasOwnProperty.call(profile.channel_open_keys, selected)
+                                    ? profile.channel_open_keys[selected] ?? "none" : "default", rgOptions: [{ data: "default", label: t("Profile default") }, { data: "enter", label: t("Enter") },
+                                    { data: "ctrl_enter", label: t("Ctrl+Enter") }, { data: "shift_enter", label: t("Shift+Enter") },
+                                    { data: "ctrl_shift_enter", label: t("Ctrl+Shift+Enter") }, { data: "none", label: t("None (chat already open)") }], onChange: option => {
+                                    const keys = { ...profile.channel_open_keys };
+                                    if (option.data === "default")
+                                        delete keys[selected];
+                                    else
+                                        keys[selected] = option.data === "none" ? null : option.data;
+                                    update({ ...profile, channel_open_keys: keys });
+                                } })),
                         React__default["default"].createElement("div", { className: "field" },
                             React__default["default"].createElement(deckyFrontendLib.DialogButton, { className: "editor-button", disabled: disabled || profile.default_channel === selected, onClick: () => update({ ...profile, default_channel: selected }) },
                                 profile.default_channel === selected ? "★ " : "☆ ",

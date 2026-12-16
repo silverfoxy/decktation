@@ -290,5 +290,11 @@
   "Casual chat formatting": "休闲聊天格式",
   "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "将首字母转为小写并移除自动添加的句末句点。关闭以保留转录的大小写和标点。",
   "On": "开启",
-  "Off": "关闭"
+  "Off": "关闭",
+  "Open chat with": "打开聊天快捷键",
+  "Profile default": "配置默认值",
+  "Ctrl+Enter": "Ctrl+Enter",
+  "Shift+Enter": "Shift+Enter",
+  "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
+  "None (chat already open)": "无（聊天已打开）"
 }

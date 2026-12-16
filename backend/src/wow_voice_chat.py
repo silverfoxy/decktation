@@ -45,6 +45,9 @@ def _prepare_ydotool_keyboard(plugin_dir):
     env["YDOTOOL_SOCKET"] = "/tmp/decktation-ydotool.sock"
     key_actions = {
         "enter": ["key", "28:1", "28:0"],
+        "ctrl_enter": ["key", "29:1", "28:1", "28:0", "29:0"],
+        "shift_enter": ["key", "42:1", "28:1", "28:0", "42:0"],
+        "ctrl_shift_enter": ["key", "29:1", "42:1", "28:1", "28:0", "42:0", "29:0"],
         "paste": ["key", "29:1", "47:1", "47:0", "29:0"],
     }
 
@@ -1288,7 +1291,8 @@ class WoWVoiceChat:
             open_key = None
             send_key = None
         else:
-            open_key = self.preset.get("chat_open_key", "enter")
+            open_key = self.preset.get("channel_open_keys", {}).get(
+                channel, self.preset.get("chat_open_key", "enter"))
             send_key = self.preset.get("chat_send_key", "enter")
             if self.manual_send:
                 send_key = None
@@ -1323,6 +1327,10 @@ class WoWVoiceChat:
             logger.error("Unsupported chat submission input")
             self._report_diagnostic("text_injection.failed")
             return False
+        if open_key not in (None, "enter", "ctrl_enter", "shift_enter", "ctrl_shift_enter"):
+            logger.error("Unsupported chat-open input")
+            self._report_diagnostic("text_injection.failed")
+            return False
 
         chat_open_delay = float(self.preset.get("chat_open_delay", 0))
         chat_send_delay = float(self.preset.get("chat_send_delay", 0))
@@ -1347,8 +1355,8 @@ class WoWVoiceChat:
             else:
                 keyboard = _prepare_ydotool_keyboard(plugin_dir)
             stage = "open_chat"
-            if open_key == "enter":
-                keyboard("enter")
+            if open_key is not None:
+                keyboard(open_key)
                 if chat_open_delay > 0:
                     time.sleep(chat_open_delay)
 

@@ -14,6 +14,7 @@ export function openProfileEditor() {
 type Profile = {
     hotwords: string[];
     channels: Record<string, string>;
+    channel_open_keys?: Record<string, "enter" | "ctrl_enter" | "shift_enter" | "ctrl_shift_enter" | null>;
     channel_triggers: Record<string, string>;
     channel_trigger_language?: string;
     default_channel: string;
@@ -377,6 +378,21 @@ export function ProfileEditor() {
                 <div className="field"><EditorTextField label={t("Chat command")} value={profile.channels[selected] || ""} disabled={disabled}
                     description={t('Include a space after the chat command, for example "/p ". Leave empty to type without a channel command.')}
                     onChange={event => update({ ...profile, channels:{ ...profile.channels, [selected]:event.target.value } })} /></div>
+                <Focusable className="inline" flow-children="row" data-nav-row>
+                    <span>{t("Open chat with")}</span>
+                    <Dropdown menuLabel={t("Open chat with")} disabled={disabled}
+                        selectedOption={profile.channel_open_keys && Object.prototype.hasOwnProperty.call(profile.channel_open_keys, selected)
+                            ? profile.channel_open_keys[selected] ?? "none" : "default"}
+                        rgOptions={[{ data:"default", label:t("Profile default") }, { data:"enter", label:t("Enter") },
+                            { data:"ctrl_enter", label:t("Ctrl+Enter") }, { data:"shift_enter", label:t("Shift+Enter") },
+                            { data:"ctrl_shift_enter", label:t("Ctrl+Shift+Enter") }, { data:"none", label:t("None (chat already open)") }]}
+                        onChange={option => {
+                            const keys = { ...profile.channel_open_keys };
+                            if (option.data === "default") delete keys[selected];
+                            else keys[selected] = option.data === "none" ? null : option.data as "enter" | "ctrl_enter" | "shift_enter" | "ctrl_shift_enter";
+                            update({ ...profile, channel_open_keys:keys });
+                        }} />
+                </Focusable>
                 <div className="field"><DialogButton className="editor-button" disabled={disabled || profile.default_channel === selected}
                     onClick={() => update({ ...profile, default_channel:selected })}>{profile.default_channel === selected ? "★ " : "☆ "}{t("Use as default channel")}</DialogButton></div>
                 <div className="trigger-section"><h2>{t("Additional spoken triggers")}</h2>

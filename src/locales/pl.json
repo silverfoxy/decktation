@@ -290,5 +290,11 @@
   "Casual chat formatting": "Swobodne formatowanie czatu",
   "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "Zmienia pierwszą literę na małą i usuwa automatyczne kropki końcowe. Wyłącz, aby zachować wielkie litery i interpunkcję transkrypcji.",
   "On": "Włączone",
-  "Off": "Wyłączone"
+  "Off": "Wyłączone",
+  "Open chat with": "Otwórz czat za pomocą",
+  "Profile default": "Domyślne dla profilu",
+  "Ctrl+Enter": "Ctrl+Enter",
+  "Shift+Enter": "Shift+Enter",
+  "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
+  "None (chat already open)": "Brak (czat już otwarty)"
 }

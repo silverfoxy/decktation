@@ -19,6 +19,24 @@ def profile():
             "channel_triggers": {"team": "party"}, "default_channel": "party"}
 
 
+@pytest.mark.parametrize("key", ["enter", "ctrl_enter", "shift_enter", "ctrl_shift_enter", None])
+def test_channel_open_key_round_trips_without_changing_commands(editor, key):
+    settings = {**profile(), "channel_open_keys": {"party": key}}
+    assert asyncio.run(editor.save_profile_editor("wow", settings))["success"]
+    loaded = asyncio.run(editor.get_profile_editor("wow"))["profile"]
+    assert loaded["channel_open_keys"] == {"party": key}
+    assert loaded["channels"]["party"] == settings["channels"]["party"]
+    assert asyncio.run(editor.save_profile_editor("wow", profile()))["success"]
+    assert asyncio.run(editor.get_profile_editor("wow"))["profile"]["channel_open_keys"] == {"party": key}
+
+
+@pytest.mark.parametrize("keys", [{"missing": "enter"}, {"party": "alt_enter"},
+                                    {"party": 1}, {"party": []}, []])
+def test_channel_open_key_rejects_invalid_values(editor, tmp_path, keys):
+    assert not asyncio.run(editor.save_profile_editor("wow", {**profile(), "channel_open_keys": keys}))["success"]
+    assert not (tmp_path / "profiles.json").exists()
+
+
 def test_editor_persists_and_preserves_other_settings(editor, tmp_path):
     (tmp_path / "custom_presets.json").write_text(json.dumps({
         "wow": {"casual_case": False}, "generic": {"hotwords": ["Other"]}}))

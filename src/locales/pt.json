@@ -290,5 +290,11 @@
   "Casual chat formatting": "Formatação de chat informal",
   "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "Converte a primeira letra em minúscula e remove os pontos finais automáticos. Desative para preservar as maiúsculas e a pontuação da transcrição.",
   "On": "Ativado",
-  "Off": "Desativado"
+  "Off": "Desativado",
+  "Open chat with": "Abrir chat com",
+  "Profile default": "Padrão do perfil",
+  "Ctrl+Enter": "Ctrl+Enter",
+  "Shift+Enter": "Shift+Enter",
+  "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
+  "None (chat already open)": "Nenhum (chat já aberto)"
 }

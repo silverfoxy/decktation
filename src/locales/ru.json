@@ -290,5 +290,11 @@
   "Casual chat formatting": "Неформальное оформление чата",
   "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "Делает первую букву строчной и удаляет автоматические точки в конце. Отключите, чтобы сохранить регистр и пунктуацию расшифровки.",
   "On": "Вкл.",
-  "Off": "Выкл."
+  "Off": "Выкл.",
+  "Open chat with": "Открыть чат с помощью",
+  "Profile default": "По умолчанию для профиля",
+  "Ctrl+Enter": "Ctrl+Enter",
+  "Shift+Enter": "Shift+Enter",
+  "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
+  "None (chat already open)": "Нет (чат уже открыт)"
 }

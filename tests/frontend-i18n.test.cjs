@@ -153,6 +153,15 @@ test('visible JSX strings and literal translation keys are covered',()=>{
  visit(ast);
 });
 
+test('channel shortcut editor labels are translated in every interface locale',()=>{
+ const labels=['Open chat with','Profile default','Ctrl+Enter','Shift+Enter',
+  'Ctrl+Shift+Enter','None (chat already open)'];
+ for(const lang of ['en','es','ru','pt','pl','ko','ja','de','fr','zh']) {
+  const catalog=require('../src/locales/'+lang+'.json');
+  for(const label of labels) assert.ok(catalog[label]?.trim(),lang+': '+label);
+ }
+});
+
 test('binding capture outcomes and English speech examples work in every locale',()=>{
  const outcomes=['Binding timed out. Your previous binding is unchanged.','Controller disconnected. Your previous binding is unchanged.','Use at most five buttons.','Finish recording before changing the binding.','Controller listener unavailable.','Binding session ended.'];
  const commandKey='Say command gg to enter /gg, or command ready for /ready. Use English or Auto Detect. Commands follow your sending settings.';

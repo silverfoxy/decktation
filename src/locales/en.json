@@ -290,5 +290,11 @@
   "Casual chat formatting": "Casual chat formatting",
   "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.": "Lowercase the first letter and remove automatic trailing periods. Turn off to preserve transcription capitalization and punctuation.",
   "On": "On",
-  "Off": "Off"
+  "Off": "Off",
+  "Open chat with": "Open chat with",
+  "Profile default": "Profile default",
+  "Ctrl+Enter": "Ctrl+Enter",
+  "Shift+Enter": "Shift+Enter",
+  "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
+  "None (chat already open)": "None (chat already open)"
 }

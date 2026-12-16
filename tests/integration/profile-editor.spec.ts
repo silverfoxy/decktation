@@ -8,6 +8,26 @@ async function openEditor(page: any) {
   await expect(page.getByLabel('Search channels')).toBeVisible();
 }
 
+test('channel chat-open choice persists without modifying chat command', async ({ page, harness }) => {
+  await openEditor(page);
+  await page.getByRole('button', { name: /party/i }).click();
+  const key = page.getByLabel('Open chat with');
+  await expect(key).toHaveValue('default');
+  await key.selectOption('ctrl_shift_enter');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  const saved = (await harness.rpc('get_profile_editor', ['wow'])).profile;
+  expect(saved.channel_open_keys.party).toBe('ctrl_shift_enter');
+  expect(saved.channels.party).toBe('/p ');
+  await page.reload();
+  await page.getByRole('button', { name: /party/i }).click();
+  await expect(key).toHaveValue('ctrl_shift_enter');
+  await key.selectOption('none');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  expect((await harness.rpc('get_profile_editor', ['wow'])).profile.channel_open_keys.party).toBeNull();
+});
+
 test('fullscreen profile editor saves vocabulary and spoken channel triggers', async ({ page, harness }) => {
   await openEditor(page);
   await page.getByRole('button', { name: /party/i }).click();

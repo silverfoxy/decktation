@@ -1700,6 +1700,7 @@ class Plugin:
                 "profile": {
             "hotwords": profile.get("hotwords", []),
             "channels": profile.get("channels", {}),
+            "channel_open_keys": profile.get("channel_open_keys", {}),
             "channel_triggers": profile.get("channel_triggers", {}),
             "channel_trigger_language": profile.get("channel_trigger_language", "auto"),
             "default_channel": profile.get("default_channel", "type"),
@@ -1728,6 +1729,12 @@ class Plugin:
                 or any(not isinstance(key, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", key)
                        or not valid_text(value, 80) for key, value in channels.items())):
                 raise ValueError("Use up to 40 channels with simple lowercase names and single-line commands.")
+            open_keys = profile.get("channel_open_keys", presets[game].get("channel_open_keys", {}))
+            if (not isinstance(open_keys, dict) or len(open_keys) > len(channels)
+                or any(key not in channels or value not in
+                       (None, "enter", "ctrl_enter", "shift_enter", "ctrl_shift_enter")
+                       for key, value in open_keys.items())):
+                raise ValueError("Choose a supported chat-open key for each existing channel.")
             if (not isinstance(hotwords, list) or len(hotwords) > 100
                 or any(not valid_text(word, 100) or not word.strip() for word in hotwords)):
                 raise ValueError("Use up to 100 keywords, each at most 100 characters.")
@@ -1762,6 +1769,7 @@ class Plugin:
             override.update({key: profile[key] for key in (
                 "hotwords", "channels", "channel_triggers", "default_channel")})
             override["chat_send_key"] = send_key
+            override["channel_open_keys"] = open_keys
             override["channel_trigger_language"] = trigger_language
             override["casual_case"] = casual_case
             existing[game] = override
