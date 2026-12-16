@@ -1730,7 +1730,7 @@ class Plugin:
                        or not valid_text(value, 80) for key, value in channels.items())):
                 raise ValueError("Use up to 40 channels with simple lowercase names and single-line commands.")
             open_keys = profile.get("channel_open_keys", presets[game].get("channel_open_keys", {}))
-            if (not isinstance(open_keys, dict) or len(open_keys) > len(channels)
+            if (not isinstance(open_keys, dict)
                 or any(key not in channels or value not in
                        (None, "enter", "ctrl_enter", "shift_enter", "ctrl_shift_enter")
                        for key, value in open_keys.items())):

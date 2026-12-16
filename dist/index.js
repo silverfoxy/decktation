@@ -12365,8 +12365,8 @@
                             React__default["default"].createElement(EditorTextField, { label: t("Chat command"), value: profile.channels[selected] || "", disabled: disabled, description: t('Include a space after the chat command, for example "/p ". Leave empty to type without a channel command.'), onChange: event => update({ ...profile, channels: { ...profile.channels, [selected]: event.target.value } }) })),
                         React__default["default"].createElement(deckyFrontendLib.Focusable, { className: "inline", "flow-children": "row", "data-nav-row": true },
                             React__default["default"].createElement("span", null, t("Open chat with")),
-                            React__default["default"].createElement(deckyFrontendLib.Dropdown, { menuLabel: t("Open chat with"), disabled: disabled, selectedOption: profile.channel_open_keys && Object.prototype.hasOwnProperty.call(profile.channel_open_keys, selected)
-                                    ? profile.channel_open_keys[selected] ?? "none" : "default", rgOptions: [{ data: "default", label: t("Profile default") }, { data: "enter", label: t("Enter") },
+                            React__default["default"].createElement(deckyFrontendLib.Dropdown, { menuLabel: t("Open chat with"), disabled: disabled, selectedOption: profile.channel_open_keys?.[selected] === undefined
+                                    ? "default" : profile.channel_open_keys[selected] ?? "none", rgOptions: [{ data: "default", label: t("Profile default") }, { data: "enter", label: t("Enter") },
                                     { data: "ctrl_enter", label: t("Ctrl+Enter") }, { data: "shift_enter", label: t("Shift+Enter") },
                                     { data: "ctrl_shift_enter", label: t("Ctrl+Shift+Enter") }, { data: "none", label: t("None (chat already open)") }], onChange: option => {
                                     const keys = { ...profile.channel_open_keys };

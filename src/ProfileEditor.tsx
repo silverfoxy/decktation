@@ -381,8 +381,8 @@ export function ProfileEditor() {
                 <Focusable className="inline" flow-children="row" data-nav-row>
                     <span>{t("Open chat with")}</span>
                     <Dropdown menuLabel={t("Open chat with")} disabled={disabled}
-                        selectedOption={profile.channel_open_keys && Object.prototype.hasOwnProperty.call(profile.channel_open_keys, selected)
-                            ? profile.channel_open_keys[selected] ?? "none" : "default"}
+                        selectedOption={profile.channel_open_keys?.[selected] === undefined
+                            ? "default" : profile.channel_open_keys[selected] ?? "none"}
                         rgOptions={[{ data:"default", label:t("Profile default") }, { data:"enter", label:t("Enter") },
                             { data:"ctrl_enter", label:t("Ctrl+Enter") }, { data:"shift_enter", label:t("Shift+Enter") },
                             { data:"ctrl_shift_enter", label:t("Ctrl+Shift+Enter") }, { data:"none", label:t("None (chat already open)") }]}
