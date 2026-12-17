@@ -3877,6 +3877,11 @@
                 return focus(peers[0].element);
         }
         const pane = active.closest('.channel-list, .details, .keywords');
+        if (scope === root && direction === deckyFrontendLib.GamepadButton.DIR_DOWN && active.closest('.profile-picker')) {
+            const details = root.querySelector('.details');
+            if (details)
+                return focus(available(details)[0]);
+        }
         if (scope === root && horizontal) {
             if (direction === deckyFrontendLib.GamepadButton.DIR_RIGHT && pane?.matches('.channel-list'))
                 return focus(available(root.querySelector('.details'))[0]);
