@@ -45,6 +45,9 @@ def _prepare_ydotool_keyboard(plugin_dir):
     env["YDOTOOL_SOCKET"] = "/tmp/decktation-ydotool.sock"
     key_actions = {
         "enter": ["key", "28:1", "28:0"],
+        "ctrl_enter": ["key", "29:1", "28:1", "28:0", "29:0"],
+        "shift_enter": ["key", "42:1", "28:1", "28:0", "42:0"],
+        "ctrl_shift_enter": ["key", "29:1", "42:1", "28:1", "28:0", "42:0", "29:0"],
         "paste": ["key", "29:1", "47:1", "47:0", "29:0"],
     }
 
@@ -148,7 +151,7 @@ _SPOKEN_COMMAND_PREFIX = re.compile(
 )
 
 
-def _replace_spoken_slash_command(text: str, spoken_punctuation=False) -> str:
+def _replace_spoken_slash_command(text: str, spoken_punctuation=False, aliases=None) -> str:
     """Convert an explicit command prefix without treating ordinary slash words as commands."""
     original = text
     text = text.strip()
@@ -157,6 +160,9 @@ def _replace_spoken_slash_command(text: str, spoken_punctuation=False) -> str:
         return original
     # Whisper often punctuates an isolated command like an ordinary sentence.
     body = text[prefix.end():].strip().rstrip(".!?").rstrip()
+    alias = (aliases or {}).get(" ".join(body.lower().split()))
+    if alias:
+        return _TranscriptionText("/" + alias, slash_command=True)
     command = re.fullmatch(r"([A-Za-z0-9_][A-Za-z0-9_-]*)(?:[ \t]+(.*))?", body)
     if not command:
         return original
@@ -742,7 +748,9 @@ class WoWVoiceChat:
             text = _remove_audio_cues(text)
             text = _capitalize_standalone_i(text)
             if self.transcription_language in (None, "en"):
-                text = _replace_spoken_slash_command(text, self._spoken_punctuation_active())
+                text = _replace_spoken_slash_command(
+                    text, self._spoken_punctuation_active(), self.preset.get("spoken_command_aliases")
+                )
             if self._spoken_punctuation_active() and not (
                 isinstance(text, _TranscriptionText) and text.slash_command
             ):
@@ -803,7 +811,9 @@ class WoWVoiceChat:
         """Return the parsed channel, message, and whether a channel was spoken."""
         if not (isinstance(text, _TranscriptionText) and text.slash_command):
             if self.transcription_language in (None, "en"):
-                text = _replace_spoken_slash_command(text, self._spoken_punctuation_active())
+                text = _replace_spoken_slash_command(
+                    text, self._spoken_punctuation_active(), self.preset.get("spoken_command_aliases")
+                )
         if isinstance(text, _TranscriptionText) and text.slash_command:
             # Commands bypass channel selection and casual-case formatting.
             # They also leave the remembered chat channel unchanged.
@@ -1288,7 +1298,8 @@ class WoWVoiceChat:
             open_key = None
             send_key = None
         else:
-            open_key = self.preset.get("chat_open_key", "enter")
+            open_key = self.preset.get("channel_open_keys", {}).get(
+                channel, self.preset.get("chat_open_key", "enter"))
             send_key = self.preset.get("chat_send_key", "enter")
             if self.manual_send:
                 send_key = None
@@ -1323,6 +1334,10 @@ class WoWVoiceChat:
             logger.error("Unsupported chat submission input")
             self._report_diagnostic("text_injection.failed")
             return False
+        if open_key not in (None, "enter", "ctrl_enter", "shift_enter", "ctrl_shift_enter"):
+            logger.error("Unsupported chat-open input")
+            self._report_diagnostic("text_injection.failed")
+            return False
 
         chat_open_delay = float(self.preset.get("chat_open_delay", 0))
         chat_send_delay = float(self.preset.get("chat_send_delay", 0))
@@ -1347,8 +1362,8 @@ class WoWVoiceChat:
             else:
                 keyboard = _prepare_ydotool_keyboard(plugin_dir)
             stage = "open_chat"
-            if open_key == "enter":
-                keyboard("enter")
+            if open_key is not None:
+                keyboard(open_key)
                 if chat_open_delay > 0:
                     time.sleep(chat_open_delay)
 

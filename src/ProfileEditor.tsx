@@ -11,9 +11,18 @@ export function openProfileEditor() {
     Navigation.Navigate(PROFILE_EDITOR_ROUTE);
     Navigation.CloseSideMenus();
 }
+type ChatOpenKey = "enter" | "ctrl_enter" | "shift_enter" | "ctrl_shift_enter";
+const chatOpenKeyLabels: Record<ChatOpenKey, string> = {
+    enter: "Enter",
+    ctrl_enter: "Ctrl+Enter",
+    shift_enter: "Shift+Enter",
+    ctrl_shift_enter: "Ctrl+Shift+Enter",
+};
 type Profile = {
     hotwords: string[];
     channels: Record<string, string>;
+    chat_open_key?: ChatOpenKey | null;
+    channel_open_keys?: Record<string, ChatOpenKey | null>;
     channel_triggers: Record<string, string>;
     channel_trigger_language?: string;
     default_channel: string;
@@ -85,6 +94,12 @@ const styles = `
 .decktation-editor .trigger-section { display:flex; flex-direction:column; gap:8px; }
 .decktation-editor .trigger-section .inline { align-items:flex-end; }
 .decktation-editor .inline .editor-field { flex:1; }
+.decktation-editor .chat-open-key { flex:1; min-width:0; max-width:240px; }
+.decktation-editor .chat-open-key > * { width:100%; min-width:0; }
+.decktation-editor .editor-button.chat-modifier { background:#374250 !important; color:#e3e8ee !important; border:1px solid #637286; }
+.decktation-editor .editor-button.chat-modifier.is-active { background:#66c0f4 !important; color:#102334 !important; border-color:#9ddcff; font-weight:700; }
+.decktation-editor .editor-button.chat-modifier:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.decktation-editor .editor-button.chat-modifier:disabled { opacity:.45; }
 .decktation-editor .chips { display:flex; flex-wrap:wrap; gap:6px; margin:0; }
 .decktation-editor .hint { color:#aab8c7; font-size:12px; line-height:1.4; margin:0; }
 .decktation-editor .editor-footer { flex-shrink:0; border-top:1px solid #344659; padding-top:8px; justify-content:space-between; min-height:40px; }
@@ -246,6 +261,24 @@ export function ProfileEditor() {
         return () => { active = false; };
     }, [game]);
     function update(next: Profile) { setProfile(next); setDirty(true); setMessage(""); setError(""); }
+    const channelOpenKey = profile?.channel_open_keys?.[selected];
+    const effectiveOpenKey = channelOpenKey === undefined
+        ? (profile?.chat_open_key === undefined ? "enter" : profile.chat_open_key)
+        : channelOpenKey;
+    const hasCtrl = effectiveOpenKey === "ctrl_enter" || effectiveOpenKey === "ctrl_shift_enter";
+    const hasShift = effectiveOpenKey === "shift_enter" || effectiveOpenKey === "ctrl_shift_enter";
+    function setChannelOpenKey(key: ChatOpenKey | null | undefined) {
+        if (!profile) return;
+        const keys = { ...profile.channel_open_keys };
+        if (key === undefined) delete keys[selected];
+        else keys[selected] = key;
+        update({ ...profile, channel_open_keys:keys });
+    }
+    function setChatModifiers(ctrl: boolean, shift: boolean) {
+        const key: ChatOpenKey = ctrl ? (shift ? "ctrl_shift_enter" : "ctrl_enter")
+            : (shift ? "shift_enter" : "enter");
+        setChannelOpenKey(key);
+    }
     function leave(nextGame?: string) {
         if (busy) return;
         if (dirty || trigger.trim() || keyword.trim() || newChannel.trim()) { setPendingAction(nextGame ? { game: nextGame } : {}); return; }
@@ -256,7 +289,10 @@ export function ProfileEditor() {
         if (trigger.trim() || keyword.trim() || newChannel.trim()) { setError(t("Add or clear the text you entered before saving.")); return; }
         setBusy(true); setError("");
         try {
-            const channels = Object.fromEntries(Object.entries(profile.channels as Record<string, string>).map(([key, command]) => [key, command.trim() ? command.trim() + " " : ""]));
+            const channels = Object.fromEntries(Object.entries(profile.channels as Profile["channels"]).map(([key, command]) => {
+                const prefix = command.trim();
+                return [key, prefix && !/^[@$#%&]$/.test(prefix) ? prefix + " " : prefix];
+            }));
             const result = await saveProfile(game, { ...profile, channels });
             if (!mounted.current) return;
             if (!result.success) throw new Error(result.error);
@@ -377,6 +413,34 @@ export function ProfileEditor() {
                 <div className="field"><EditorTextField label={t("Chat command")} value={profile.channels[selected] || ""} disabled={disabled}
                     description={t('Include a space after the chat command, for example "/p ". Leave empty to type without a channel command.')}
                     onChange={event => update({ ...profile, channels:{ ...profile.channels, [selected]:event.target.value } })} /></div>
+                <Focusable className="inline" flow-children="row" data-nav-row>
+                    <span>{t("Open chat with")}</span>
+                    <div className="chat-open-key">
+                        <Dropdown menuLabel={t("Open chat with")} disabled={disabled}
+                            selectedOption={channelOpenKey === undefined ? "default" : channelOpenKey === null ? "none" : "enter"}
+                            rgOptions={[
+                                { data:"default", label:`${t("Profile default")} (${t(profile.chat_open_key === null
+                                    ? "None (chat already open)" : chatOpenKeyLabels[profile.chat_open_key ?? "enter"] ?? profile.chat_open_key)})` },
+                                { data:"enter", label:t("Enter") },
+                                { data:"none", label:t("None (chat already open)") },
+                            ]}
+                            onChange={option => {
+                                if (option.data === "default") setChannelOpenKey(undefined);
+                                else if (option.data === "none") setChannelOpenKey(null);
+                                else setChatModifiers(hasCtrl, hasShift);
+                            }} />
+                    </div>
+                    <DialogButton className={`editor-button chat-modifier${hasCtrl ? " is-active" : ""}`} aria-pressed={hasCtrl}
+                        disabled={disabled || effectiveOpenKey === null}
+                        onClick={() => setChatModifiers(!hasCtrl, hasShift)}>
+                        {hasCtrl ? "✓ " : ""}{t("Ctrl")}
+                    </DialogButton>
+                    <DialogButton className={`editor-button chat-modifier${hasShift ? " is-active" : ""}`} aria-pressed={hasShift}
+                        disabled={disabled || effectiveOpenKey === null}
+                        onClick={() => setChatModifiers(hasCtrl, !hasShift)}>
+                        {hasShift ? "✓ " : ""}{t("Shift")}
+                    </DialogButton>
+                </Focusable>
                 <div className="field"><DialogButton className="editor-button" disabled={disabled || profile.default_channel === selected}
                     onClick={() => update({ ...profile, default_channel:selected })}>{profile.default_channel === selected ? "★ " : "☆ "}{t("Use as default channel")}</DialogButton></div>
                 <div className="trigger-section"><h2>{t("Additional spoken triggers")}</h2>

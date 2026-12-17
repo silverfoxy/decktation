@@ -8,6 +8,58 @@ async function openEditor(page: any) {
   await expect(page.getByLabel('Search channels')).toBeVisible();
 }
 
+test('channel chat-open choice persists without modifying chat command', async ({ page, harness }) => {
+  await openEditor(page);
+  await page.getByRole('button', { name: /party/i }).click();
+  const key = page.getByLabel('Open chat with');
+  await expect(key).toHaveValue('default');
+  await page.getByRole('button', { name: /Ctrl$/ }).click();
+  await page.getByRole('button', { name: /Shift$/ }).click();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  const saved = (await harness.rpc('get_profile_editor', ['wow'])).profile;
+  expect(saved.channel_open_keys.party).toBe('ctrl_shift_enter');
+  expect(saved.channels.party).toBe('/p ');
+  await page.reload();
+  await page.getByRole('button', { name: /party/i }).click();
+  await expect(key).toHaveValue('enter');
+  await expect(page.getByRole('button', { name: /Ctrl$/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Shift$/ })).toHaveAttribute('aria-pressed', 'true');
+  await key.selectOption('none');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  expect((await harness.rpc('get_profile_editor', ['wow'])).profile.channel_open_keys.party).toBeNull();
+});
+
+test('PoE2 channel shortcuts can be edited independently of text prefixes', async ({ page, harness }) => {
+  await openEditor(page);
+  await page.getByLabel('Game profile').selectOption('poe2');
+  const key = page.getByLabel('Open chat with');
+  await page.getByRole('button', { name: /^global/i }).click();
+  const ctrl = page.getByRole('button', { name: /Ctrl$/ });
+  const shift = page.getByRole('button', { name: /Shift$/ });
+  await expect(ctrl).toHaveAttribute('aria-pressed', 'false');
+  await expect(shift).toHaveAttribute('aria-pressed', 'true');
+  await expect(ctrl).toHaveCSS('background-color', 'rgb(55, 66, 80)');
+  await expect(shift).toHaveCSS('background-color', 'rgb(102, 192, 244)');
+  await page.getByRole('button', { name: /^party/i }).click();
+  await expect(ctrl).toHaveAttribute('aria-pressed', 'true');
+  await expect(shift).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /^reply/i }).click();
+  await expect(ctrl).toHaveAttribute('aria-pressed', 'true');
+  await expect(shift).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: /^trade/i }).click();
+  await expect(key.locator('option[value="default"]')).toHaveText('Profile default (Enter)');
+  await shift.click();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Saved');
+
+  const saved = (await harness.rpc('get_profile_editor', ['poe2'])).profile;
+  expect(saved.channel_open_keys.trade).toBe('shift_enter');
+  expect(saved.channels.trade).toBe('$');
+  expect(saved.channels.whisper).toBe('@');
+});
+
 test('fullscreen profile editor saves vocabulary and spoken channel triggers', async ({ page, harness }) => {
   await openEditor(page);
   await page.getByRole('button', { name: /party/i }).click();

@@ -1,7 +1,9 @@
 """Preset-specific chat keys, clipboard payloads, and send timing behavior."""
 
+import json
 import os
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 from unittest.mock import MagicMock, call, patch
@@ -77,6 +79,60 @@ def make_service(preset):
 
 def commands(mock_run):
     return [entry.args[0][1:] for entry in mock_run.call_args_list]
+
+
+@pytest.mark.parametrize("key, expected", [
+    ("enter", ENTER), ("ctrl_enter", ["key", "29:1", "28:1", "28:0", "29:0"]),
+    ("shift_enter", ["key", "42:1", "28:1", "28:0", "42:0"]),
+    ("ctrl_shift_enter", ["key", "29:1", "42:1", "28:1", "28:0", "42:0", "29:0"]),
+    (None, None),
+])
+@patch("subprocess.run")
+def test_channel_open_key_ydotool_preserves_command_and_submit(mock_run, key, expected):
+    mock_run.return_value = MagicMock(returncode=0)
+    preset = {**WOW_PRESET, "channel_open_keys": {"party": key}}
+    assert make_service(preset).send_to_wow_chat("hello", channel="party")
+    assert commands(mock_run) == ([expected] if expected else []) + [PASTE, ENTER]
+    assert PASTED_TEXT == ["/p hello"]
+
+
+@pytest.mark.parametrize("key, action", [("ctrl_enter", "ctrl_enter"),
+                                             ("shift_enter", "shift_enter"),
+                                             ("ctrl_shift_enter", "ctrl_shift_enter"), (None, None)])
+def test_channel_open_key_xtest_uses_selected_shortcut(monkeypatch, key, action):
+    keyboard = MagicMock()
+    monkeypatch.setattr("wow_voice_chat.prepare_xtest_keyboard", MagicMock(return_value=keyboard))
+    preset = {**WOW_PRESET, "channel_open_keys": {"party": key}}
+    assert WoWVoiceChat(preset=preset, lazy_load=True, keyboard_backend="xtest").send_to_wow_chat("hello", channel="party")
+    assert keyboard.call_args_list == ([call(action)] if action else []) + [call("paste"), call("enter")]
+
+
+@pytest.mark.parametrize("transcript, shortcut, payload", [
+    ("Hello there!", "enter", "Hello there!"),
+    ("Local chat, Hello there!", "enter", "Hello there!"),
+    ("Global chat, Hello there!", "shift_enter", "Hello there!"),
+    ("Party, Hello there!", "ctrl_shift_enter", "Hello there!"),
+    ("Trade chat, Selling an orb.", "enter", "$Selling an orb."),
+    ("Guild, Hello there!", "enter", "&Hello there!"),
+    ("Whisper ExileName Hello there!", "enter", "@ExileName Hello there!"),
+    ("Reply, Hello there!", "ctrl_enter", "Hello there!"),
+    ("Command hideout.", "enter", "/hideout"),
+    ("Command guild hideout.", "enter", "/guild"),
+    ("Command slash item level!", "enter", "/itemlevel"),
+    ("Command reset XP.", "enter", "/reset_xp"),
+    ("Command global 820.", "enter", "/global 820"),
+    ("I should check the item level.", "enter", "I should check the item level."),
+])
+def test_poe2_preset_routes_spoken_chat(monkeypatch, transcript, shortcut, payload):
+    preset_path = Path(__file__).resolve().parents[1] / "defaults" / "game_presets.json"
+    preset = json.loads(preset_path.read_text())["poe2"]
+    keyboard = MagicMock()
+    monkeypatch.setattr("wow_voice_chat.prepare_xtest_keyboard", MagicMock(return_value=keyboard))
+    service = WoWVoiceChat(preset=preset, lazy_load=True, keyboard_backend="xtest")
+
+    assert service.send_to_wow_chat(transcript)
+    assert keyboard.call_args_list == [call(shortcut), call("paste"), call("enter")]
+    assert PASTED_TEXT == [payload]
 
 
 class TestWoWSendBehavior:

@@ -10,7 +10,7 @@
 Speak naturally and Decktation transcribes your words locally, then types them into the active game or app. Use it for game chat, messages, searches, and other text fields.
 
 - Hold a configurable controller button combination to record; **L1 + R1** is the default.
-- Choose a preset for World of Warcraft, Guild Wars 2, or generic text entry.
+- Choose a preset for World of Warcraft, Guild Wars 2, Path of Exile 2, or generic text entry.
 - Speak a channel prefix such as “party” to route game chat.
 - Say “command gg” or “command ready” to enter `/gg` or `/ready` without a chat-channel prefix.
 - Adjust the Whisper model and transcription language in the plugin.
@@ -18,6 +18,37 @@ Speak naturally and Decktation transcribes your words locally, then types them i
 - The optional WoW context addon can provide saved game context, but its updates are not reliably live; see [upstream issue #13](https://github.com/silverfoxy/decktation/issues/13).
 
 In **Advanced settings → Feedback → Output volume while recording**, choose **Unchanged** (default) or **Mute**. Decktation restores the original output volume when recording ends or is cancelled, before transcription. Volume control uses the desktop PulseAudio/PipeWire session through `pactl`.
+
+### Path of Exile 2 chat
+
+The profile opens chat with Enter by default. Global uses Shift+Enter, Party
+uses Ctrl+Shift+Enter, and Reply uses Ctrl+Enter to address the last person
+you sent a whisper to.
+
+In **Edit game profile → Channels**, select a channel and change **Open chat
+with** to choose Enter, the profile default, or no opening key. Use the
+**Ctrl** and **Shift** buttons to set each modifier. Edit **Chat command** to change the
+text prefix, such as `$` for Trade or `&` for Guild.
+
+#### Voice commands
+
+With the **Path of Exile 2** profile, start an English recording with “command”
+followed by one of these phrases.
+
+| Say | Sends | In-game action |
+| --- | --- | --- |
+| command hideout | `/hideout` | Travel to your hideout |
+| command guild hideout | `/guild` | Travel to your guild’s hideout |
+| command remaining | `/remaining` | Count monsters left in the area |
+| command deaths | `/deaths` | Show your character’s death count |
+| command kills | `/kills` | Show your character’s experience-granting kills |
+| command played | `/played` | Show your character’s play time |
+| command item level | `/itemlevel` | Show the item level of the item on your cursor |
+| command reset XP | `/reset_xp` | Reset the experience-per-hour counter |
+
+The standard “command” syntax also works for commands with arguments. For
+example, “command global 820” switches to Global channel 820 when the
+transcription contains the channel number as digits. [PoE2DB command reference](https://poe2db.tw/us/Commands)
 
 ## Install Decktation
 

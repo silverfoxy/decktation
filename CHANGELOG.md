@@ -7,6 +7,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- Built-in Path of Exile 2 profile with spoken chat routing and keyboard
+  shortcuts for Global, Party, and the last whisper recipient. Say “command”
+  followed by a shortcut such as “guild hideout” or “item level” to run a
+  Path of Exile 2 slash command.
+
 ## [0.3.31] - 2026-11-29
 
 ### Added
