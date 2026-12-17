@@ -10,7 +10,7 @@
 Speak naturally and Decktation transcribes your words locally, then types them into the active game or app. Use it for game chat, messages, searches, and other text fields.
 
 - Hold a configurable controller button combination to record; **L1 + R1** is the default.
-- Choose a preset for World of Warcraft, Guild Wars 2, or generic text entry.
+- Choose a preset for World of Warcraft, Guild Wars 2, Path of Exile 2, or generic text entry.
 - Speak a channel prefix such as “party” to route game chat.
 - Say “command gg” or “command ready” to enter `/gg` or `/ready` without a chat-channel prefix.
 - Adjust the Whisper model and transcription language in the plugin.

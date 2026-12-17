@@ -88,6 +88,37 @@
     "whisper_prompt": "",
     "casual_case": true
   },
+  "poe2": {
+    "name": "Path of Exile 2",
+    "chat_open_key": "enter",
+    "chat_send_key": "enter",
+    "default_channel": "local",
+    "channels": {
+      "local": "",
+      "global": "",
+      "party": "",
+      "trade": "$",
+      "guild": "&",
+      "whisper": "@",
+      "reply": "",
+      "type": ""
+    },
+    "channel_open_keys": {
+      "global": "shift_enter",
+      "party": "ctrl_shift_enter",
+      "reply": "ctrl_enter"
+    },
+    "channel_triggers": {
+      "local": "local",
+      "local chat": "local",
+      "global": "global",
+      "global chat": "global",
+      "trade": "trade",
+      "trade chat": "trade"
+    },
+    "whisper_prompt": "",
+    "casual_case": false
+  },
   "generic": {
     "name": "Generic",
     "chat_open_key": null,
