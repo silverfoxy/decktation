@@ -13,7 +13,7 @@ export const tutorials = [
     description: 'Start a message with “party”, “guild”, or another supported channel trigger. Decktation removes the spoken trigger and adds the game’s chat command.',
     spoken: 'Party ready when you are', output: '/p ready when you are', target: 'World of Warcraft · Party',
     steps: ['Select a game profile so its channel commands are available.', 'Hold the recording binding and say “party ready when you are”.', 'Release. The word “party” becomes /p; only your message appears in chat.'],
-    note: 'Triggers belong at the beginning of the message. Starting in v0.3.31, Auto Detect checks built-in triggers across supported transcription languages. Channel commands depend on the selected game profile.',
+    note: 'Triggers belong at the beginning of the message. Starting in v0.3.31, Auto Detect checks built-in triggers across supported transcription languages. In the Path of Exile 2 profile, available in v0.4.0 and later, “party” opens Party chat with Ctrl+Shift+Enter.',
   },
   {
     id: 'slash-commands', label: 'Slash commands', category: 'LESS TYPING',

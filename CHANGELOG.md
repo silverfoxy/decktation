@@ -7,8 +7,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
 ### Added
 
+- Choose how each channel opens chat under **Edit game profile → Channels**.
+  Use Enter with independent Ctrl and Shift modifiers, inherit the profile
+  default, or skip the opening key when chat is already open. These choices work
+  with XTEST and ydotool in both Paste and Type modes.
 - Built-in Path of Exile 2 profile with spoken chat routing and keyboard
   shortcuts for Global, Party, and the last whisper recipient. Say “command”
   followed by a shortcut such as “guild hideout” or “item level” to run a
