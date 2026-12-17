@@ -151,7 +151,7 @@ _SPOKEN_COMMAND_PREFIX = re.compile(
 )
 
 
-def _replace_spoken_slash_command(text: str, spoken_punctuation=False) -> str:
+def _replace_spoken_slash_command(text: str, spoken_punctuation=False, aliases=None) -> str:
     """Convert an explicit command prefix without treating ordinary slash words as commands."""
     original = text
     text = text.strip()
@@ -160,6 +160,9 @@ def _replace_spoken_slash_command(text: str, spoken_punctuation=False) -> str:
         return original
     # Whisper often punctuates an isolated command like an ordinary sentence.
     body = text[prefix.end():].strip().rstrip(".!?").rstrip()
+    alias = (aliases or {}).get(" ".join(body.lower().split()))
+    if alias:
+        return _TranscriptionText("/" + alias, slash_command=True)
     command = re.fullmatch(r"([A-Za-z0-9_][A-Za-z0-9_-]*)(?:[ \t]+(.*))?", body)
     if not command:
         return original
@@ -745,7 +748,9 @@ class WoWVoiceChat:
             text = _remove_audio_cues(text)
             text = _capitalize_standalone_i(text)
             if self.transcription_language in (None, "en"):
-                text = _replace_spoken_slash_command(text, self._spoken_punctuation_active())
+                text = _replace_spoken_slash_command(
+                    text, self._spoken_punctuation_active(), self.preset.get("spoken_command_aliases")
+                )
             if self._spoken_punctuation_active() and not (
                 isinstance(text, _TranscriptionText) and text.slash_command
             ):
@@ -806,7 +811,9 @@ class WoWVoiceChat:
         """Return the parsed channel, message, and whether a channel was spoken."""
         if not (isinstance(text, _TranscriptionText) and text.slash_command):
             if self.transcription_language in (None, "en"):
-                text = _replace_spoken_slash_command(text, self._spoken_punctuation_active())
+                text = _replace_spoken_slash_command(
+                    text, self._spoken_punctuation_active(), self.preset.get("spoken_command_aliases")
+                )
         if isinstance(text, _TranscriptionText) and text.slash_command:
             # Commands bypass channel selection and casual-case formatting.
             # They also leave the remembered chat channel unchanged.

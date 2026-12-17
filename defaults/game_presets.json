@@ -116,6 +116,16 @@
       "trade": "trade",
       "trade chat": "trade"
     },
+    "spoken_command_aliases": {
+      "hideout": "hideout",
+      "guild hideout": "guild",
+      "remaining": "remaining",
+      "deaths": "deaths",
+      "kills": "kills",
+      "played": "played",
+      "item level": "itemlevel",
+      "reset xp": "reset_xp"
+    },
     "whisper_prompt": "",
     "casual_case": false
   },

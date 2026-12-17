@@ -19,6 +19,26 @@ Speak naturally and Decktation transcribes your words locally, then types them i
 
 In **Advanced settings → Feedback → Output volume while recording**, choose **Unchanged** (default) or **Mute**. Decktation restores the original output volume when recording ends or is cancelled, before transcription. Volume control uses the desktop PulseAudio/PipeWire session through `pactl`.
 
+### Path of Exile 2 voice commands
+
+With the **Path of Exile 2** profile, start an English recording with “command”
+followed by one of these phrases.
+
+| Say | Sends | In-game action |
+| --- | --- | --- |
+| command hideout | `/hideout` | Travel to your hideout |
+| command guild hideout | `/guild` | Travel to your guild’s hideout |
+| command remaining | `/remaining` | Count monsters left in the area |
+| command deaths | `/deaths` | Show your character’s death count |
+| command kills | `/kills` | Show your character’s experience-granting kills |
+| command played | `/played` | Show your character’s play time |
+| command item level | `/itemlevel` | Show the item level of the item on your cursor |
+| command reset XP | `/reset_xp` | Reset the experience-per-hour counter |
+
+The standard “command” syntax also works for commands with arguments. For
+example, “command global 820” switches to Global channel 820 when the
+transcription contains the channel number as digits. [PoE2DB command reference](https://poe2db.tw/us/Commands)
+
 ## Install Decktation
 
 Decktation requires Decky Loader. If you haven’t installed it yet, follow the [official Decky Loader installation instructions](https://github.com/SteamDeckHomebrew/decky-loader#installation) and get the installer from [decky.xyz](https://decky.xyz/), then return here.

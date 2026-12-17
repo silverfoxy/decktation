@@ -116,6 +116,12 @@ def test_channel_open_key_xtest_uses_selected_shortcut(monkeypatch, key, action)
     ("Guild, Hello there!", "enter", "&Hello there!"),
     ("Whisper ExileName Hello there!", "enter", "@ExileName Hello there!"),
     ("Reply, Hello there!", "ctrl_enter", "Hello there!"),
+    ("Command hideout.", "enter", "/hideout"),
+    ("Command guild hideout.", "enter", "/guild"),
+    ("Command slash item level!", "enter", "/itemlevel"),
+    ("Command reset XP.", "enter", "/reset_xp"),
+    ("Command global 820.", "enter", "/global 820"),
+    ("I should check the item level.", "enter", "I should check the item level."),
 ])
 def test_poe2_preset_routes_spoken_chat(monkeypatch, transcript, shortcut, payload):
     preset_path = Path(__file__).resolve().parents[1] / "defaults" / "game_presets.json"
