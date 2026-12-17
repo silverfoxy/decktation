@@ -94,6 +94,8 @@ const styles = `
 .decktation-editor .trigger-section { display:flex; flex-direction:column; gap:8px; }
 .decktation-editor .trigger-section .inline { align-items:flex-end; }
 .decktation-editor .inline .editor-field { flex:1; }
+.decktation-editor .chat-open-key { flex:1; min-width:0; max-width:240px; }
+.decktation-editor .chat-open-key > * { width:100%; min-width:0; }
 .decktation-editor .chips { display:flex; flex-wrap:wrap; gap:6px; margin:0; }
 .decktation-editor .hint { color:#aab8c7; font-size:12px; line-height:1.4; margin:0; }
 .decktation-editor .editor-footer { flex-shrink:0; border-top:1px solid #344659; padding-top:8px; justify-content:space-between; min-height:40px; }
@@ -409,21 +411,21 @@ export function ProfileEditor() {
                     onChange={event => update({ ...profile, channels:{ ...profile.channels, [selected]:event.target.value } })} /></div>
                 <Focusable className="inline" flow-children="row" data-nav-row>
                     <span>{t("Open chat with")}</span>
-                    <Dropdown menuLabel={t("Open chat with")} disabled={disabled}
-                        selectedOption={channelOpenKey === undefined ? "default" : channelOpenKey === null ? "none" : "enter"}
-                        rgOptions={[
-                            { data:"default", label:`${t("Profile default")} (${t(profile.chat_open_key === null
-                                ? "None (chat already open)" : chatOpenKeyLabels[profile.chat_open_key ?? "enter"] ?? profile.chat_open_key)})` },
-                            { data:"enter", label:t("Enter") },
-                            { data:"none", label:t("None (chat already open)") },
-                        ]}
-                        onChange={option => {
-                            if (option.data === "default") setChannelOpenKey(undefined);
-                            else if (option.data === "none") setChannelOpenKey(null);
-                            else setChatModifiers(hasCtrl, hasShift);
-                        }} />
-                </Focusable>
-                <Focusable className="inline" flow-children="row" data-nav-row>
+                    <div className="chat-open-key">
+                        <Dropdown menuLabel={t("Open chat with")} disabled={disabled}
+                            selectedOption={channelOpenKey === undefined ? "default" : channelOpenKey === null ? "none" : "enter"}
+                            rgOptions={[
+                                { data:"default", label:`${t("Profile default")} (${t(profile.chat_open_key === null
+                                    ? "None (chat already open)" : chatOpenKeyLabels[profile.chat_open_key ?? "enter"] ?? profile.chat_open_key)})` },
+                                { data:"enter", label:t("Enter") },
+                                { data:"none", label:t("None (chat already open)") },
+                            ]}
+                            onChange={option => {
+                                if (option.data === "default") setChannelOpenKey(undefined);
+                                else if (option.data === "none") setChannelOpenKey(null);
+                                else setChatModifiers(hasCtrl, hasShift);
+                            }} />
+                    </div>
                     <DialogButton className="editor-button" aria-pressed={hasCtrl}
                         disabled={disabled || effectiveOpenKey === null}
                         onClick={() => setChatModifiers(!hasCtrl, hasShift)}>
