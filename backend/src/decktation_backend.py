@@ -1700,6 +1700,7 @@ class Plugin:
                 "profile": {
             "hotwords": profile.get("hotwords", []),
             "channels": profile.get("channels", {}),
+            "chat_open_key": profile.get("chat_open_key", "enter"),
             "channel_open_keys": profile.get("channel_open_keys", {}),
             "channel_triggers": profile.get("channel_triggers", {}),
             "channel_trigger_language": profile.get("channel_trigger_language", "auto"),

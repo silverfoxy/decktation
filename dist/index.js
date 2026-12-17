@@ -48,7 +48,7 @@
     var _manifest = {"name":"Decktation","version":"0.3.31","author":"silverfoxy","flags":["root"],"api_version":1,"publish":{"tags":["voice","dictation","speech-to-text","input","chat","gaming","accessibility"],"description":"Push-to-talk dictation for Steam Deck. Context-aware speech-to-text using whisper.cpp.","image":"https://raw.githubusercontent.com/silverfoxy/decktation/master/store-card.png"}};
 
     const manifest = _manifest;
-    const API_VERSION = 3;
+    const API_VERSION = 2;
     if (!manifest?.name) {
         throw new Error('[@decky/api]: Failed to find plugin manifest.');
     }
@@ -71,7 +71,6 @@
     const callable = api.callable;
     api.addEventListener;
     api.removeEventListener;
-    api.tabsHook;
     const routerHook = api.routerHook;
     const toaster = api.toaster;
     api.openFilePicker;
@@ -11897,6 +11896,12 @@
         deckyFrontendLib.Navigation.Navigate(PROFILE_EDITOR_ROUTE);
         deckyFrontendLib.Navigation.CloseSideMenus();
     }
+    const chatOpenKeyLabels = {
+        enter: "Enter",
+        ctrl_enter: "Ctrl+Enter",
+        shift_enter: "Shift+Enter",
+        ctrl_shift_enter: "Ctrl+Shift+Enter",
+    };
     const loadProfile = callable("get_profile_editor");
     const saveProfile = callable("save_profile_editor");
     const getPresets$1 = callable("get_presets");
@@ -12185,7 +12190,10 @@
             setBusy(true);
             setError("");
             try {
-                const channels = Object.fromEntries(Object.entries(profile.channels).map(([key, command]) => [key, command.trim() ? command.trim() + " " : ""]));
+                const channels = Object.fromEntries(Object.entries(profile.channels).map(([key, command]) => {
+                    const prefix = command.trim();
+                    return [key, prefix && !/^[@$#%&]$/.test(prefix) ? prefix + " " : prefix];
+                }));
                 const result = await saveProfile(game, { ...profile, channels });
                 if (!mounted.current)
                     return;
@@ -12366,9 +12374,12 @@
                         React__default["default"].createElement(deckyFrontendLib.Focusable, { className: "inline", "flow-children": "row", "data-nav-row": true },
                             React__default["default"].createElement("span", null, t("Open chat with")),
                             React__default["default"].createElement(deckyFrontendLib.Dropdown, { menuLabel: t("Open chat with"), disabled: disabled, selectedOption: profile.channel_open_keys?.[selected] === undefined
-                                    ? "default" : profile.channel_open_keys[selected] ?? "none", rgOptions: [{ data: "default", label: t("Profile default") }, { data: "enter", label: t("Enter") },
-                                    { data: "ctrl_enter", label: t("Ctrl+Enter") }, { data: "shift_enter", label: t("Shift+Enter") },
-                                    { data: "ctrl_shift_enter", label: t("Ctrl+Shift+Enter") }, { data: "none", label: t("None (chat already open)") }], onChange: option => {
+                                    ? "default" : profile.channel_open_keys[selected] ?? "none", rgOptions: [
+                                    { data: "default", label: `${t("Profile default")} (${t(profile.chat_open_key === null
+                                        ? "None (chat already open)" : chatOpenKeyLabels[profile.chat_open_key ?? "enter"] ?? profile.chat_open_key)})` },
+                                    ...Object.entries(chatOpenKeyLabels).map(([data, label]) => ({ data, label: t(label) })),
+                                    { data: "none", label: t("None (chat already open)") },
+                                ], onChange: option => {
                                     const keys = { ...profile.channel_open_keys };
                                     if (option.data === "default")
                                         delete keys[selected];

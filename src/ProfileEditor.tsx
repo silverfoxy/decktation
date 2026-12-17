@@ -11,10 +11,18 @@ export function openProfileEditor() {
     Navigation.Navigate(PROFILE_EDITOR_ROUTE);
     Navigation.CloseSideMenus();
 }
+type ChatOpenKey = "enter" | "ctrl_enter" | "shift_enter" | "ctrl_shift_enter";
+const chatOpenKeyLabels: Record<ChatOpenKey, string> = {
+    enter: "Enter",
+    ctrl_enter: "Ctrl+Enter",
+    shift_enter: "Shift+Enter",
+    ctrl_shift_enter: "Ctrl+Shift+Enter",
+};
 type Profile = {
     hotwords: string[];
     channels: Record<string, string>;
-    channel_open_keys?: Record<string, "enter" | "ctrl_enter" | "shift_enter" | "ctrl_shift_enter" | null>;
+    chat_open_key?: ChatOpenKey | null;
+    channel_open_keys?: Record<string, ChatOpenKey | null>;
     channel_triggers: Record<string, string>;
     channel_trigger_language?: string;
     default_channel: string;
@@ -257,7 +265,10 @@ export function ProfileEditor() {
         if (trigger.trim() || keyword.trim() || newChannel.trim()) { setError(t("Add or clear the text you entered before saving.")); return; }
         setBusy(true); setError("");
         try {
-            const channels = Object.fromEntries(Object.entries(profile.channels as Record<string, string>).map(([key, command]) => [key, command.trim() ? command.trim() + " " : ""]));
+            const channels = Object.fromEntries(Object.entries(profile.channels as Profile["channels"]).map(([key, command]) => {
+                const prefix = command.trim();
+                return [key, prefix && !/^[@$#%&]$/.test(prefix) ? prefix + " " : prefix];
+            }));
             const result = await saveProfile(game, { ...profile, channels });
             if (!mounted.current) return;
             if (!result.success) throw new Error(result.error);
@@ -383,13 +394,16 @@ export function ProfileEditor() {
                     <Dropdown menuLabel={t("Open chat with")} disabled={disabled}
                         selectedOption={profile.channel_open_keys?.[selected] === undefined
                             ? "default" : profile.channel_open_keys[selected] ?? "none"}
-                        rgOptions={[{ data:"default", label:t("Profile default") }, { data:"enter", label:t("Enter") },
-                            { data:"ctrl_enter", label:t("Ctrl+Enter") }, { data:"shift_enter", label:t("Shift+Enter") },
-                            { data:"ctrl_shift_enter", label:t("Ctrl+Shift+Enter") }, { data:"none", label:t("None (chat already open)") }]}
+                        rgOptions={[
+                            { data:"default", label:`${t("Profile default")} (${t(profile.chat_open_key === null
+                                ? "None (chat already open)" : chatOpenKeyLabels[profile.chat_open_key ?? "enter"] ?? profile.chat_open_key)})` },
+                            ...Object.entries(chatOpenKeyLabels).map(([data, label]) => ({ data, label:t(label) })),
+                            { data:"none", label:t("None (chat already open)") },
+                        ]}
                         onChange={option => {
                             const keys = { ...profile.channel_open_keys };
                             if (option.data === "default") delete keys[selected];
-                            else keys[selected] = option.data === "none" ? null : option.data as "enter" | "ctrl_enter" | "shift_enter" | "ctrl_shift_enter";
+                            else keys[selected] = option.data === "none" ? null : option.data as ChatOpenKey;
                             update({ ...profile, channel_open_keys:keys });
                         }} />
                 </Focusable>

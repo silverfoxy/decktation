@@ -28,6 +28,28 @@ test('channel chat-open choice persists without modifying chat command', async (
   expect((await harness.rpc('get_profile_editor', ['wow'])).profile.channel_open_keys.party).toBeNull();
 });
 
+test('PoE2 channel shortcuts can be edited independently of text prefixes', async ({ page, harness }) => {
+  await openEditor(page);
+  await page.getByLabel('Game profile').selectOption('poe2');
+  const key = page.getByLabel('Open chat with');
+  await page.getByRole('button', { name: /^global/i }).click();
+  await expect(key).toHaveValue('shift_enter');
+  await page.getByRole('button', { name: /^party/i }).click();
+  await expect(key).toHaveValue('ctrl_shift_enter');
+  await page.getByRole('button', { name: /^reply/i }).click();
+  await expect(key).toHaveValue('ctrl_enter');
+  await page.getByRole('button', { name: /^trade/i }).click();
+  await expect(key.locator('option[value="default"]')).toHaveText('Profile default (Enter)');
+  await key.selectOption('shift_enter');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Saved');
+
+  const saved = (await harness.rpc('get_profile_editor', ['poe2'])).profile;
+  expect(saved.channel_open_keys.trade).toBe('shift_enter');
+  expect(saved.channels.trade).toBe('$');
+  expect(saved.channels.whisper).toBe('@');
+});
+
 test('fullscreen profile editor saves vocabulary and spoken channel triggers', async ({ page, harness }) => {
   await openEditor(page);
   await page.getByRole('button', { name: /party/i }).click();

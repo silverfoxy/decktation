@@ -19,7 +19,17 @@ Speak naturally and Decktation transcribes your words locally, then types them i
 
 In **Advanced settings → Feedback → Output volume while recording**, choose **Unchanged** (default) or **Mute**. Decktation restores the original output volume when recording ends or is cancelled, before transcription. Volume control uses the desktop PulseAudio/PipeWire session through `pactl`.
 
-### Path of Exile 2 voice commands
+### Path of Exile 2 chat
+
+The profile opens chat with Enter by default. Global uses Shift+Enter, Party
+uses Ctrl+Shift+Enter, and Reply uses Ctrl+Enter to address the last person
+you sent a whisper to.
+
+In **Edit game profile → Channels**, select a channel and change **Open chat
+with** to choose its opening shortcut. Edit **Chat command** to change the
+text prefix, such as `$` for Trade or `&` for Guild.
+
+#### Voice commands
 
 With the **Path of Exile 2** profile, start an English recording with “command”
 followed by one of these phrases.
