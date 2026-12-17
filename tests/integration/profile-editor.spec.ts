@@ -40,6 +40,8 @@ test('PoE2 channel shortcuts can be edited independently of text prefixes', asyn
   const shift = page.getByRole('button', { name: /Shift$/ });
   await expect(ctrl).toHaveAttribute('aria-pressed', 'false');
   await expect(shift).toHaveAttribute('aria-pressed', 'true');
+  await expect(ctrl).toHaveCSS('background-color', 'rgb(55, 66, 80)');
+  await expect(shift).toHaveCSS('background-color', 'rgb(102, 192, 244)');
   await page.getByRole('button', { name: /^party/i }).click();
   await expect(ctrl).toHaveAttribute('aria-pressed', 'true');
   await expect(shift).toHaveAttribute('aria-pressed', 'true');

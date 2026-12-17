@@ -96,6 +96,10 @@ const styles = `
 .decktation-editor .inline .editor-field { flex:1; }
 .decktation-editor .chat-open-key { flex:1; min-width:0; max-width:240px; }
 .decktation-editor .chat-open-key > * { width:100%; min-width:0; }
+.decktation-editor .editor-button.chat-modifier { background:#374250 !important; color:#e3e8ee !important; border:1px solid #637286; }
+.decktation-editor .editor-button.chat-modifier.is-active { background:#66c0f4 !important; color:#102334 !important; border-color:#9ddcff; font-weight:700; }
+.decktation-editor .editor-button.chat-modifier:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.decktation-editor .editor-button.chat-modifier:disabled { opacity:.45; }
 .decktation-editor .chips { display:flex; flex-wrap:wrap; gap:6px; margin:0; }
 .decktation-editor .hint { color:#aab8c7; font-size:12px; line-height:1.4; margin:0; }
 .decktation-editor .editor-footer { flex-shrink:0; border-top:1px solid #344659; padding-top:8px; justify-content:space-between; min-height:40px; }
@@ -426,12 +430,12 @@ export function ProfileEditor() {
                                 else setChatModifiers(hasCtrl, hasShift);
                             }} />
                     </div>
-                    <DialogButton className="editor-button" aria-pressed={hasCtrl}
+                    <DialogButton className={`editor-button chat-modifier${hasCtrl ? " is-active" : ""}`} aria-pressed={hasCtrl}
                         disabled={disabled || effectiveOpenKey === null}
                         onClick={() => setChatModifiers(!hasCtrl, hasShift)}>
                         {hasCtrl ? "✓ " : ""}{t("Ctrl")}
                     </DialogButton>
-                    <DialogButton className="editor-button" aria-pressed={hasShift}
+                    <DialogButton className={`editor-button chat-modifier${hasShift ? " is-active" : ""}`} aria-pressed={hasShift}
                         disabled={disabled || effectiveOpenKey === null}
                         onClick={() => setChatModifiers(hasCtrl, !hasShift)}>
                         {hasShift ? "✓ " : ""}{t("Shift")}
