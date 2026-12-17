@@ -255,6 +255,24 @@ export function ProfileEditor() {
         return () => { active = false; };
     }, [game]);
     function update(next: Profile) { setProfile(next); setDirty(true); setMessage(""); setError(""); }
+    const channelOpenKey = profile?.channel_open_keys?.[selected];
+    const effectiveOpenKey = channelOpenKey === undefined
+        ? (profile?.chat_open_key === undefined ? "enter" : profile.chat_open_key)
+        : channelOpenKey;
+    const hasCtrl = effectiveOpenKey === "ctrl_enter" || effectiveOpenKey === "ctrl_shift_enter";
+    const hasShift = effectiveOpenKey === "shift_enter" || effectiveOpenKey === "ctrl_shift_enter";
+    function setChannelOpenKey(key: ChatOpenKey | null | undefined) {
+        if (!profile) return;
+        const keys = { ...profile.channel_open_keys };
+        if (key === undefined) delete keys[selected];
+        else keys[selected] = key;
+        update({ ...profile, channel_open_keys:keys });
+    }
+    function setChatModifiers(ctrl: boolean, shift: boolean) {
+        const key: ChatOpenKey = ctrl ? (shift ? "ctrl_shift_enter" : "ctrl_enter")
+            : (shift ? "shift_enter" : "enter");
+        setChannelOpenKey(key);
+    }
     function leave(nextGame?: string) {
         if (busy) return;
         if (dirty || trigger.trim() || keyword.trim() || newChannel.trim()) { setPendingAction(nextGame ? { game: nextGame } : {}); return; }
@@ -392,20 +410,30 @@ export function ProfileEditor() {
                 <Focusable className="inline" flow-children="row" data-nav-row>
                     <span>{t("Open chat with")}</span>
                     <Dropdown menuLabel={t("Open chat with")} disabled={disabled}
-                        selectedOption={profile.channel_open_keys?.[selected] === undefined
-                            ? "default" : profile.channel_open_keys[selected] ?? "none"}
+                        selectedOption={channelOpenKey === undefined ? "default" : channelOpenKey === null ? "none" : "enter"}
                         rgOptions={[
                             { data:"default", label:`${t("Profile default")} (${t(profile.chat_open_key === null
                                 ? "None (chat already open)" : chatOpenKeyLabels[profile.chat_open_key ?? "enter"] ?? profile.chat_open_key)})` },
-                            ...Object.entries(chatOpenKeyLabels).map(([data, label]) => ({ data, label:t(label) })),
+                            { data:"enter", label:t("Enter") },
                             { data:"none", label:t("None (chat already open)") },
                         ]}
                         onChange={option => {
-                            const keys = { ...profile.channel_open_keys };
-                            if (option.data === "default") delete keys[selected];
-                            else keys[selected] = option.data === "none" ? null : option.data as ChatOpenKey;
-                            update({ ...profile, channel_open_keys:keys });
+                            if (option.data === "default") setChannelOpenKey(undefined);
+                            else if (option.data === "none") setChannelOpenKey(null);
+                            else setChatModifiers(hasCtrl, hasShift);
                         }} />
+                </Focusable>
+                <Focusable className="inline" flow-children="row" data-nav-row>
+                    <DialogButton className="editor-button" aria-pressed={hasCtrl}
+                        disabled={disabled || effectiveOpenKey === null}
+                        onClick={() => setChatModifiers(!hasCtrl, hasShift)}>
+                        {hasCtrl ? "✓ " : ""}{t("Ctrl")}
+                    </DialogButton>
+                    <DialogButton className="editor-button" aria-pressed={hasShift}
+                        disabled={disabled || effectiveOpenKey === null}
+                        onClick={() => setChatModifiers(hasCtrl, !hasShift)}>
+                        {hasShift ? "✓ " : ""}{t("Shift")}
+                    </DialogButton>
                 </Focusable>
                 <div className="field"><DialogButton className="editor-button" disabled={disabled || profile.default_channel === selected}
                     onClick={() => update({ ...profile, default_channel:selected })}>{profile.default_channel === selected ? "★ " : "☆ "}{t("Use as default channel")}</DialogButton></div>

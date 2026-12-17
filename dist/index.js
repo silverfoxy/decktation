@@ -12168,6 +12168,27 @@
             return () => { active = false; };
         }, [game]);
         function update(next) { setProfile(next); setDirty(true); setMessage(""); setError(""); }
+        const channelOpenKey = profile?.channel_open_keys?.[selected];
+        const effectiveOpenKey = channelOpenKey === undefined
+            ? (profile?.chat_open_key === undefined ? "enter" : profile.chat_open_key)
+            : channelOpenKey;
+        const hasCtrl = effectiveOpenKey === "ctrl_enter" || effectiveOpenKey === "ctrl_shift_enter";
+        const hasShift = effectiveOpenKey === "shift_enter" || effectiveOpenKey === "ctrl_shift_enter";
+        function setChannelOpenKey(key) {
+            if (!profile)
+                return;
+            const keys = { ...profile.channel_open_keys };
+            if (key === undefined)
+                delete keys[selected];
+            else
+                keys[selected] = key;
+            update({ ...profile, channel_open_keys: keys });
+        }
+        function setChatModifiers(ctrl, shift) {
+            const key = ctrl ? (shift ? "ctrl_shift_enter" : "ctrl_enter")
+                : (shift ? "shift_enter" : "enter");
+            setChannelOpenKey(key);
+        }
         function leave(nextGame) {
             if (busy)
                 return;
@@ -12373,20 +12394,26 @@
                             React__default["default"].createElement(EditorTextField, { label: t("Chat command"), value: profile.channels[selected] || "", disabled: disabled, description: t('Include a space after the chat command, for example "/p ". Leave empty to type without a channel command.'), onChange: event => update({ ...profile, channels: { ...profile.channels, [selected]: event.target.value } }) })),
                         React__default["default"].createElement(deckyFrontendLib.Focusable, { className: "inline", "flow-children": "row", "data-nav-row": true },
                             React__default["default"].createElement("span", null, t("Open chat with")),
-                            React__default["default"].createElement(deckyFrontendLib.Dropdown, { menuLabel: t("Open chat with"), disabled: disabled, selectedOption: profile.channel_open_keys?.[selected] === undefined
-                                    ? "default" : profile.channel_open_keys[selected] ?? "none", rgOptions: [
+                            React__default["default"].createElement(deckyFrontendLib.Dropdown, { menuLabel: t("Open chat with"), disabled: disabled, selectedOption: channelOpenKey === undefined ? "default" : channelOpenKey === null ? "none" : "enter", rgOptions: [
                                     { data: "default", label: `${t("Profile default")} (${t(profile.chat_open_key === null
                                         ? "None (chat already open)" : chatOpenKeyLabels[profile.chat_open_key ?? "enter"] ?? profile.chat_open_key)})` },
-                                    ...Object.entries(chatOpenKeyLabels).map(([data, label]) => ({ data, label: t(label) })),
+                                    { data: "enter", label: t("Enter") },
                                     { data: "none", label: t("None (chat already open)") },
                                 ], onChange: option => {
-                                    const keys = { ...profile.channel_open_keys };
                                     if (option.data === "default")
-                                        delete keys[selected];
+                                        setChannelOpenKey(undefined);
+                                    else if (option.data === "none")
+                                        setChannelOpenKey(null);
                                     else
-                                        keys[selected] = option.data === "none" ? null : option.data;
-                                    update({ ...profile, channel_open_keys: keys });
+                                        setChatModifiers(hasCtrl, hasShift);
                                 } })),
+                        React__default["default"].createElement(deckyFrontendLib.Focusable, { className: "inline", "flow-children": "row", "data-nav-row": true },
+                            React__default["default"].createElement(deckyFrontendLib.DialogButton, { className: "editor-button", "aria-pressed": hasCtrl, disabled: disabled || effectiveOpenKey === null, onClick: () => setChatModifiers(!hasCtrl, hasShift) },
+                                hasCtrl ? "✓ " : "",
+                                t("Ctrl")),
+                            React__default["default"].createElement(deckyFrontendLib.DialogButton, { className: "editor-button", "aria-pressed": hasShift, disabled: disabled || effectiveOpenKey === null, onClick: () => setChatModifiers(hasCtrl, !hasShift) },
+                                hasShift ? "✓ " : "",
+                                t("Shift"))),
                         React__default["default"].createElement("div", { className: "field" },
                             React__default["default"].createElement(deckyFrontendLib.DialogButton, { className: "editor-button", disabled: disabled || profile.default_channel === selected, onClick: () => update({ ...profile, default_channel: selected }) },
                                 profile.default_channel === selected ? "★ " : "☆ ",

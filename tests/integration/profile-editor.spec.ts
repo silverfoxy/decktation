@@ -13,7 +13,8 @@ test('channel chat-open choice persists without modifying chat command', async (
   await page.getByRole('button', { name: /party/i }).click();
   const key = page.getByLabel('Open chat with');
   await expect(key).toHaveValue('default');
-  await key.selectOption('ctrl_shift_enter');
+  await page.getByRole('button', { name: /Ctrl$/ }).click();
+  await page.getByRole('button', { name: /Shift$/ }).click();
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Saved');
   const saved = (await harness.rpc('get_profile_editor', ['wow'])).profile;
@@ -21,7 +22,9 @@ test('channel chat-open choice persists without modifying chat command', async (
   expect(saved.channels.party).toBe('/p ');
   await page.reload();
   await page.getByRole('button', { name: /party/i }).click();
-  await expect(key).toHaveValue('ctrl_shift_enter');
+  await expect(key).toHaveValue('enter');
+  await expect(page.getByRole('button', { name: /Ctrl$/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Shift$/ })).toHaveAttribute('aria-pressed', 'true');
   await key.selectOption('none');
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Saved');
@@ -33,14 +36,19 @@ test('PoE2 channel shortcuts can be edited independently of text prefixes', asyn
   await page.getByLabel('Game profile').selectOption('poe2');
   const key = page.getByLabel('Open chat with');
   await page.getByRole('button', { name: /^global/i }).click();
-  await expect(key).toHaveValue('shift_enter');
+  const ctrl = page.getByRole('button', { name: /Ctrl$/ });
+  const shift = page.getByRole('button', { name: /Shift$/ });
+  await expect(ctrl).toHaveAttribute('aria-pressed', 'false');
+  await expect(shift).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: /^party/i }).click();
-  await expect(key).toHaveValue('ctrl_shift_enter');
+  await expect(ctrl).toHaveAttribute('aria-pressed', 'true');
+  await expect(shift).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: /^reply/i }).click();
-  await expect(key).toHaveValue('ctrl_enter');
+  await expect(ctrl).toHaveAttribute('aria-pressed', 'true');
+  await expect(shift).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: /^trade/i }).click();
   await expect(key.locator('option[value="default"]')).toHaveText('Profile default (Enter)');
-  await key.selectOption('shift_enter');
+  await shift.click();
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Saved');
 

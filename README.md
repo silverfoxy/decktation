@@ -26,7 +26,8 @@ uses Ctrl+Shift+Enter, and Reply uses Ctrl+Enter to address the last person
 you sent a whisper to.
 
 In **Edit game profile → Channels**, select a channel and change **Open chat
-with** to choose its opening shortcut. Edit **Chat command** to change the
+with** to choose Enter, the profile default, or no opening key. Use the
+**Ctrl** and **Shift** buttons to set each modifier. Edit **Chat command** to change the
 text prefix, such as `$` for Trade or `&` for Guild.
 
 #### Voice commands
