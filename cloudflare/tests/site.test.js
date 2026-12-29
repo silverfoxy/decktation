@@ -191,3 +191,12 @@ test("walkthrough and release pages use static assets for GET and HEAD", async (
   }
   assert.equal(fetch.mock.callCount(), 0);
 });
+
+test("Discord links redirect to the current invite without caching", async () => {
+  for (const path of ["/discord", "/discord/?source=site"]) {
+    const response = await worker.fetch(request(path), {});
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"), "https://discord.gg/Pundyncw8B");
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
+});

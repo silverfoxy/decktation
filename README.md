@@ -107,7 +107,7 @@ If your microphone crackles or transcription is poor, see [microphone troublesho
 
 ## Community
 
-Join the [Decktation Discord community](https://discord.gg/yhcCd6rrR) to ask questions, share feedback, and discuss game profiles. Please report bugs and feature requests through [GitHub Issues](https://github.com/silverfoxy/decktation/issues) so they can be tracked.
+Join the [Decktation Discord community](https://decktation.com/discord) to ask questions, share feedback, and discuss game profiles. Please report bugs and feature requests through [GitHub Issues](https://github.com/silverfoxy/decktation/issues) so they can be tracked.
 
 ## Privacy
 

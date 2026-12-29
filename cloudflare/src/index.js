@@ -130,6 +130,12 @@ export default {
       url.protocol = "https:";
       return Response.redirect(url.href, 308);
     }
+    if (url.pathname === "/discord" || url.pathname === "/discord/") {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "https://discord.gg/Pundyncw8B", "Cache-Control": "no-store" },
+      });
+    }
     const isTestingVersions = url.pathname === "/testing/plugins.json/versions";
     if (isTestingVersions) {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
