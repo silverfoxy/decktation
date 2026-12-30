@@ -485,7 +485,19 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
         : t("Start 30-second capture");
 	const [modelSize, setModelSize] = useState<string>("base");
 	const [modelTypeView, setModelTypeView] = useState<ModelType["data"]>("whisper");
+	const focusVariantAfterTypeRef = useRef(false);
 	useEffect(() => { setModelTypeView(modelTypeOf(modelSize)); }, [modelSize]);
+	// Choosing a model type only shows its variants; move focus onto them so the
+	// second step is obvious instead of leaving the user on the type button.
+	useEffect(() => {
+		if (!focusVariantAfterTypeRef.current) return;
+		focusVariantAfterTypeRef.current = false;
+		const frame = requestAnimationFrame(() => {
+			const container = document.querySelector<HTMLElement>('[data-decktation-first-variant="1"]');
+			container?.querySelector<HTMLElement>('button')?.focus();
+		});
+		return () => cancelAnimationFrame(frame);
+	}, [modelTypeView]);
 	const [transcriptionLanguage, setTranscriptionLanguage] = useState<string>("auto");
 	const parakeetSelected = modelTypeOf(modelSize) === "parakeet";
 	const tinyasrSelected = modelTypeOf(modelSize) === "tinyasr";
@@ -1293,14 +1305,14 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 					}}>{option.data === activePreset ? "✓ " : ""}{t(String(option.label))}</ButtonItem></PanelSectionRow>)}
 				</PanelSection>}
 				{page === "model" && <><PanelSection title={t("Model type")}>
-					{MODEL_TYPES.map(type => <PanelSectionRow key={type.data}><ButtonItem layout="below" onClick={() => setModelTypeView(type.data)}>{type.data === modelTypeView ? "✓ " : ""}{t(type.label)}</ButtonItem></PanelSectionRow>)}
+					{MODEL_TYPES.map(type => <PanelSectionRow key={type.data}><ButtonItem layout="below" onClick={() => { setModelTypeView(type.data); focusVariantAfterTypeRef.current = true; }}>{type.data === modelTypeView ? "✓ " : ""}{t(type.label)}</ButtonItem></PanelSectionRow>)}
 				</PanelSection>
 				<PanelSection title={t("Model variant")}>
 					{rpcError && <PanelSectionRow><div role="alert">{rpcError}</div></PanelSectionRow>}
 					{modelLoading && <PanelSectionRow><div role="status" aria-live="polite">{modelCancelling ? t("Cancelling model download...") : modelStage === "downloading" ? t("Downloading transcription model...") : t("Loading transcription model...")}</div></PanelSectionRow>}
 					{modelStage === "downloading" && <PanelSectionRow><ModelDownloadProgress progress={modelDownload} /></PanelSectionRow>}
 					{modelStage === "downloading" && <PanelSectionRow><ButtonItem layout="below" disabled={modelCancelling} onClick={cancelDownload}>{modelCancelling ? t("Cancelling model download...") : t("Cancel download")}</ButtonItem></PanelSectionRow>}
-					{(MODEL_TYPES.find(type => type.data === modelTypeView)?.variants || []).map(option => <PanelSectionRow key={String(option.data)}><ButtonItem layout="below" disabled={modelLoading || modelChangeInFlight.current} onClick={async () => {
+					{(MODEL_TYPES.find(type => type.data === modelTypeView)?.variants || []).map((option, index) => <PanelSectionRow key={String(option.data)}><div data-decktation-first-variant={index === 0 ? "1" : undefined}><ButtonItem layout="below" disabled={modelLoading || modelChangeInFlight.current} onClick={async () => {
 						if (modelLoading || modelChangeInFlight.current) return;
 						modelChangeInFlight.current = true;
 						const next = option.data as string;
@@ -1316,7 +1328,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 							} else setRpcError(result.error || t("Could not update model size"));
 						} catch (error) { setRpcError(String(error)); }
 						finally { modelChangeInFlight.current = false; setModelCancelling(false); setModelLoading(false); }
-					}}>{option.data === modelSize ? "✓ " : ""}{t(String(option.label))}</ButtonItem></PanelSectionRow>)}
+					}}>{option.data === modelSize ? "✓ " : ""}{t(String(option.label))}</ButtonItem></div></PanelSectionRow>)}
 				</PanelSection></>}
 
 				{page === "help" && <>

@@ -115,6 +115,15 @@ test('TinyASR is visible as an experimental multilingual model and offers its la
   await expect(page.getByRole('button', {name: 'Language: Français'})).toBeEnabled();
 });
 
+test('choosing a model type moves focus to its first variant', async ({ page }) => {
+  await page.goto('/');
+  await page.getByText('Advanced settings', {exact: true}).click();
+  await page.getByRole('button', {name: /Model: /}).click();
+  await page.getByRole('button', {name: /Parakeet/, exact: true}).click();
+  await expect(page.getByRole('button', {name: /V3/})).toBeFocused();
+});
+
+
 test('Parakeet shows automatic language detection instead of a saved Whisper language', async ({ page }) => {
   await page.route('**/api/rpc', async route => {
     const method = JSON.parse(route.request().postData() || '{}').method;

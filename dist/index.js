@@ -13278,7 +13278,20 @@
                             : t("Start 30-second capture");
         const [modelSize, setModelSize] = React.useState("base");
         const [modelTypeView, setModelTypeView] = React.useState("whisper");
+        const focusVariantAfterTypeRef = React.useRef(false);
         React.useEffect(() => { setModelTypeView(modelTypeOf(modelSize)); }, [modelSize]);
+        // Choosing a model type only shows its variants; move focus onto them so the
+        // second step is obvious instead of leaving the user on the type button.
+        React.useEffect(() => {
+            if (!focusVariantAfterTypeRef.current)
+                return;
+            focusVariantAfterTypeRef.current = false;
+            const frame = requestAnimationFrame(() => {
+                const container = document.querySelector('[data-decktation-first-variant="1"]');
+                container?.querySelector('button')?.focus();
+            });
+            return () => cancelAnimationFrame(frame);
+        }, [modelTypeView]);
         const [transcriptionLanguage, setTranscriptionLanguage] = React.useState("auto");
         const parakeetSelected = modelTypeOf(modelSize) === "parakeet";
         const tinyasrSelected = modelTypeOf(modelSize) === "tinyasr";
@@ -14279,7 +14292,7 @@
                             t(String(option.label)))))),
                 page === "model" && React__default["default"].createElement(React__default["default"].Fragment, null,
                     React__default["default"].createElement(deckyFrontendLib.PanelSection, { title: t("Model type") }, MODEL_TYPES.map(type => React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, { key: type.data },
-                        React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", onClick: () => setModelTypeView(type.data) },
+                        React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", onClick: () => { setModelTypeView(type.data); focusVariantAfterTypeRef.current = true; } },
                             type.data === modelTypeView ? "✓ " : "",
                             t(type.label))))),
                     React__default["default"].createElement(deckyFrontendLib.PanelSection, { title: t("Model variant") },
@@ -14291,38 +14304,39 @@
                             React__default["default"].createElement(ModelDownloadProgress, { progress: modelDownload })),
                         modelStage === "downloading" && React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", disabled: modelCancelling, onClick: cancelDownload }, modelCancelling ? t("Cancelling model download...") : t("Cancel download"))),
-                        (MODEL_TYPES.find(type => type.data === modelTypeView)?.variants || []).map(option => React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, { key: String(option.data) },
-                            React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", disabled: modelLoading || modelChangeInFlight.current, onClick: async () => {
-                                    if (modelLoading || modelChangeInFlight.current)
-                                        return;
-                                    modelChangeInFlight.current = true;
-                                    const next = option.data;
-                                    setRpcError("");
-                                    setModelLoading(true);
-                                    setModelDownload(null);
-                                    try {
-                                        const result = await setModelSizeRpc(next);
-                                        if (result.success) {
-                                            setModelSize(next);
+                        (MODEL_TYPES.find(type => type.data === modelTypeView)?.variants || []).map((option, index) => React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, { key: String(option.data) },
+                            React__default["default"].createElement("div", { "data-decktation-first-variant": index === 0 ? "1" : undefined },
+                                React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", disabled: modelLoading || modelChangeInFlight.current, onClick: async () => {
+                                        if (modelLoading || modelChangeInFlight.current)
+                                            return;
+                                        modelChangeInFlight.current = true;
+                                        const next = option.data;
+                                        setRpcError("");
+                                        setModelLoading(true);
+                                        setModelDownload(null);
+                                        try {
+                                            const result = await setModelSizeRpc(next);
+                                            if (result.success) {
+                                                setModelSize(next);
+                                            }
+                                            else if (result.cancelled) {
+                                                setModelSize(result.modelSize || modelSize);
+                                                setRpcError(t(result.error || "Model download cancelled."));
+                                            }
+                                            else
+                                                setRpcError(result.error || t("Could not update model size"));
                                         }
-                                        else if (result.cancelled) {
-                                            setModelSize(result.modelSize || modelSize);
-                                            setRpcError(t(result.error || "Model download cancelled."));
+                                        catch (error) {
+                                            setRpcError(String(error));
                                         }
-                                        else
-                                            setRpcError(result.error || t("Could not update model size"));
-                                    }
-                                    catch (error) {
-                                        setRpcError(String(error));
-                                    }
-                                    finally {
-                                        modelChangeInFlight.current = false;
-                                        setModelCancelling(false);
-                                        setModelLoading(false);
-                                    }
-                                } },
-                                option.data === modelSize ? "✓ " : "",
-                                t(String(option.label))))))),
+                                        finally {
+                                            modelChangeInFlight.current = false;
+                                            setModelCancelling(false);
+                                            setModelLoading(false);
+                                        }
+                                    } },
+                                    option.data === modelSize ? "✓ " : "",
+                                    t(String(option.label)))))))),
                 page === "help" && React__default["default"].createElement(React__default["default"].Fragment, null,
                     React__default["default"].createElement(deckyFrontendLib.PanelSection, { title: t("How to use") },
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
