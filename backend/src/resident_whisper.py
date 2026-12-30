@@ -82,7 +82,7 @@ class ResidentWhisper:
     def _tail(self):
         return self.log_path.read_text(errors='replace')[-2000:]
 
-    def transcribe(self, wav_path, language, prompt):
+    def transcribe(self, wav_path, language, prompt, *, hotwords=None):
         if self.process.poll() is not None:
             raise RuntimeError(f'Resident {self.device} worker died: ' + self._tail())
         # Send every mutable decoding option on every request, including empty
@@ -96,6 +96,9 @@ class ResidentWhisper:
                   # Dictation consumes text only, so skip word timing work.
                   'token_timestamps': 'false',
                   'translate': 'false'}
+        if hotwords is not None:
+            # TinyASR uses this separate field for its high-priority title bias.
+            fields['hotwords'] = hotwords
         boundary = 'decktation-' + uuid.uuid4().hex
         body = bytearray()
         for key, value in fields.items():

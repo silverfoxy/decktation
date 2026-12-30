@@ -28,6 +28,7 @@ class TinyASREngine:
             "tinyasr_set_threads": (None, [c_void, ctypes.c_uint32]),
             "tinyasr_free": (None, [c_void]),
             "tinyasr_file_new": (c_void, [c_void, c_char, ctypes.c_uint32, c_void, c_size]),
+            "tinyasr_file_set_context": (None, [c_void, c_char, c_char, c_char, ctypes.c_float]),
             "tinyasr_file_push": (None, [c_void, c_float_p, c_size]),
             "tinyasr_file_next": (c_void, [c_void]),
             "tinyasr_file_finish": (None, [c_void]),
@@ -60,7 +61,7 @@ class TinyASREngine:
     def __exit__(self, *_):
         self.close()
 
-    def transcribe(self, pcm):
+    def transcribe(self, pcm, *, hotwords="", prompt=""):
         if not self._model:
             raise RuntimeError("TinyASR engine is closed")
         samples = np.ascontiguousarray(pcm, dtype=np.float32)
@@ -70,6 +71,13 @@ class TinyASREngine:
             raise RuntimeError(f"TinyASR file creation failed: {error.value.decode('utf-8', 'replace')}")
         words = []
         try:
+            # The file/session is new for every recording, so empty context
+            # cannot inherit a previous recording's vocabulary.
+            if hotwords or prompt:
+                self._lib.tinyasr_file_set_context(
+                    file, hotwords.encode("utf-8") if hotwords else None,
+                    prompt.encode("utf-8") if prompt else None, None, 0.0,
+                )
             def drain():
                 while True:
                     pointer = self._lib.tinyasr_file_next(file)
@@ -105,7 +113,7 @@ def main(argv=None):
         parser.error("TinyASR binds 127.0.0.1 only")
     logging.basicConfig(level=logging.INFO)
     with TinyASREngine(args.model, args.lib, args.vad, args.para) as engine:
-        server = make_server(engine, args.host, args.port)
+        server = make_server(engine, args.host, args.port, context_fields=True)
         try:
             logger.info("TinyASR listening on %s:%d", args.host, args.port)
             server.serve_forever()

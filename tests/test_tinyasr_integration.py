@@ -113,6 +113,27 @@ def test_tinyasr_profile_editor_reports_effective_english_without_rewriting_save
     assert backend._read_button_config()["transcriptionLanguage"] == "fr"
 
 
+def test_tinyasr_uses_effective_english_for_profile_prompt_without_changing_saved_whisper_language():
+    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="fr")
+    service.preset = {"whisper_prompt": "Speak clearly about Azeroth.", "hotwords": ["Orgrimmar"]}
+    assert service.build_prompt_from_context() == ("Speak clearly about Azeroth.", "Orgrimmar")
+    service.model_size = "base"
+    assert service.build_prompt_from_context() == (None, "Orgrimmar")
+    assert service.transcription_language == "fr"
+
+
+def test_tinyasr_passes_hotwords_and_prompt_as_separate_worker_fields():
+    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="fr")
+    service.whisper_worker = MagicMock()
+    service.whisper_worker.transcribe.return_value = "recognized"
+    service.inference_device = "cpu"
+    service.save_audio_to_wav = lambda *args, **kwargs: None
+    assert service._transcribe_with_worker([0.0, 0.1], "game context", "Azeroth, Orgrimmar") == "recognized"
+    args, kwargs = service.whisper_worker.transcribe.call_args
+    assert args[1:] == ("en", "game context")
+    assert kwargs == {"hotwords": "Azeroth, Orgrimmar"}
+
+
 def test_tinyasr_uses_english_for_worker_and_channel_commands(monkeypatch):
     service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="fr",
                            spoken_punctuation=True)

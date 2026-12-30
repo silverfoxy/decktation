@@ -805,9 +805,15 @@ class WoWVoiceChat:
             attributes = {"backend": backend, "model_size": self.model_size}
             self._report_metric("decktation.inference.attempt", **attributes)
             try:
-                text = self.whisper_worker.transcribe(
-                    wav_path, self._effective_transcription_language(), prompt
-                )
+                if self.model_size == TINYASR_MODEL["id"]:
+                    text = self.whisper_worker.transcribe(
+                        wav_path, self._effective_transcription_language(),
+                        initial_prompt or "", hotwords=hotwords or "",
+                    )
+                else:
+                    text = self.whisper_worker.transcribe(
+                        wav_path, self._effective_transcription_language(), prompt
+                    )
             except Exception:
                 self._report_metric("decktation.inference.failed", **attributes)
                 raise
@@ -1131,12 +1137,13 @@ class WoWVoiceChat:
     def build_prompt_from_context(self):
         """Build initial_prompt and hotwords from context"""
         # Bundled presets intentionally use an empty prompt because English
-        # examples can bias automatic language detection. Preserve prompts
-        # supplied by user profiles for Auto Detect and explicit English, but
-        # never send an English prompt with an explicitly non-English language.
+        # examples can bias automatic language detection. Preserve user prompts
+        # for Auto Detect and effective English, but do not send an English
+        # prompt to an explicitly non-English recognizer. TinyASR is English
+        # even when a different Whisper preference is saved for later.
         configured_prompt = self.preset.get("whisper_prompt") if self.preset else None
         initial_prompt = configured_prompt or None
-        if self.transcription_language not in (None, "en"):
+        if self._effective_transcription_language() not in (None, "en"):
             initial_prompt = None
 
         # Extract preset hotwords if configured. Keep them as a list until the

@@ -32,9 +32,15 @@ def test_requests_reuse_worker_and_clear_previous_context(tmp_path):
     wav = tmp_path/'audio.wav'; wav.write_bytes(b'RIFF-audio')
     assert worker.transcribe(wav, 'es', 'Azeroth') == 'hola'
     assert worker.transcribe(wav, None, None) == 'hola'
+    assert worker.transcribe(wav, 'en', 'game context', hotwords='Orgrimmar, Azeroth') == 'hola'
+    assert worker.transcribe(wav, 'en', '', hotwords='') == 'hola'
     assert b'\r\nes\r\n' in bodies[0] and b'Azeroth' in bodies[0]
     assert b'\r\nauto\r\n' in bodies[1] and b'Azeroth' not in bodies[1]
     assert b'name="prompt"\r\n\r\n\r\n' in bodies[1]
+    assert b'name="hotwords"' not in bodies[0] and b'name="hotwords"' not in bodies[1]
+    assert b'name="hotwords"\r\n\r\nOrgrimmar, Azeroth\r\n' in bodies[2]
+    assert b'name="prompt"\r\n\r\ngame context\r\n' in bodies[2]
+    assert b'name="hotwords"\r\n\r\n\r\n' in bodies[3]
     assert b'name="no_context"' not in bodies[1]
     for body in bodies:
         assert b'name="token_timestamps"\r\n\r\nfalse\r\n' in body

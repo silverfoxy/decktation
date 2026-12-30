@@ -56,6 +56,38 @@ def test_http_inference(monkeypatch):
     assert (status, payload) == (200, '{"text": "Hello world."}')
 
 
+def test_http_tinyasr_forwards_each_request_context_without_leakage(monkeypatch):
+    import parakeet_server
+    monkeypatch.setattr(parakeet_server, "wav_to_pcm16k", lambda audio: [0.0] * 3200)
+    class ContextEngine:
+        def __init__(self):
+            self.received = []
+        def transcribe(self, pcm, *, hotwords, prompt):
+            self.received.append((hotwords, prompt))
+            return "recognized"
+
+    engine = ContextEngine()
+    server = make_server(engine, "127.0.0.1", 0, context_fields=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        for hotwords, prompt in (("Azeroth, Orgrimmar", "World of Warcraft"), ("", "")):
+            parts = [('hotwords', hotwords.encode()), ('prompt', prompt.encode()), ('file', wav_bytes())]
+            body = b''.join(b'--abc\r\nContent-Disposition: form-data; name="' + name.encode() + b'"\r\n\r\n' + data + b'\r\n' for name, data in parts) + b'--abc--\r\n'
+            connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+            connection.request("POST", "/inference", body, {"Content-Type": "multipart/form-data; boundary=abc"})
+            response = connection.getresponse()
+            payload = response.read()
+            assert response.status == 200, payload
+            assert b'recognized' in payload
+            connection.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=10)
+    assert engine.received == [("Azeroth, Orgrimmar", "World of Warcraft"), ("", "")]
+
+
 def test_http_bad_audio():
     body = b'--abc\r\nContent-Disposition: form-data; name="file"\r\n\r\ninvalid\r\n--abc--\r\n'
     status, payload = request(make_server(StubEngine(), "127.0.0.1", 0), "POST", "/inference", body, {"Content-Type": "multipart/form-data; boundary=abc"})
@@ -83,7 +115,7 @@ def test_native_jfk_smoke():
                "from pathlib import Path; import sys; r=Path(sys.argv[1]); "
                "e=TinyASREngine(r/'models/en-ru-uk.tzf',r/'libtinyasr.so',"
                "r/'models/silero_vad.onnx',r/'models/tinypar.tpar'); "
-               "print(e.transcribe(np.fromfile(r/'jfk.f32le',dtype='<f4'))); e.close()", str(root)]
+               "print(e.transcribe(np.fromfile(r/'jfk.f32le',dtype='<f4'), hotwords='country', prompt='public speech')); e.close()", str(root)]
     assert all(p.is_file() for p in (lib, model, vad, para, clip))
     result = subprocess.run(command, check=True, capture_output=True, text=True,
                             env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "backend/src")})
