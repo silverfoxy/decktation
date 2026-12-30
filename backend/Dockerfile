@@ -168,9 +168,10 @@ RUN git init /transcribe.cpp \
         -DCMAKE_BUILD_RPATH_USE_ORIGIN=ON \
     && cmake --build /transcribe.cpp/build --config Release -j2
 
-# Copy only the checked Apache-2.0 native library from the older-GLIBC
-# builder; neither the Rust toolchain nor the TinyASR source ships in the ZIP.
+# Copy only the checked Apache-2.0 native library and its license from the
+# older-GLIBC builder; neither Rust nor the source tree ships in the ZIP.
 COPY --from=tinyasr-builder /tinyasr-lib.so /tinyasr-lib.so
+COPY --from=tinyasr-builder /tinyasr-src/LICENSE /tinyasr-src/LICENSE
 COPY prepare_tinyasr_assets.py /tmp/decktation-prepare-tinyasr-assets.py
 RUN python3 /tmp/decktation-prepare-tinyasr-assets.py /tinyasr-assets
 
