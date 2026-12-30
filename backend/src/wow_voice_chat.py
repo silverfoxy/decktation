@@ -33,7 +33,7 @@ from controller_output import capture_output, open_output, press_a, press_b, Con
 from audio_runtime import ensure_audio_environment
 from clipboard_injection import temporary_clipboard
 from resident_whisper import ResidentWhisper, parakeet_command, tinyasr_command
-from tinyasr_languages import tinyasr_pack, TINYASR_LANGUAGE_PACK
+from tinyasr_languages import tinyasr_pack, TINYASR_LANGUAGE_PACK, TINYASR_MODEL_ID
 from xtest_keyboard import prepare_xtest_keyboard, XTestKeyboardError
 
 
@@ -237,7 +237,7 @@ def _vulkan_environment():
 
 
 TINYASR_MODEL = {
-    "id": "tinyasr-en",
+    "id": TINYASR_MODEL_ID,
 }
 
 PARAKEET_MODEL = {

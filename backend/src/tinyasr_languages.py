@@ -9,6 +9,8 @@ TINYASR_REVISION = "7a22af6ecb5b28aab96afb92be6b528b079a4d7d"
 TINYASR_BASE_URL = ("https://huggingface.co/TelegramMessenger/TinyASR"
                     f"/resolve/{TINYASR_REVISION}/models/")
 
+TINYASR_MODEL_ID = "tinyasr-en"
+
 # pack name -> SHA-256 of the pinned "<pack>.tzf.gz"
 TINYASR_PACKS = {
     "am": "51a75b6df8bdc1b1d220015c5a9849499dfe63b8e1c59b7e9d4fa5777f6bb827",

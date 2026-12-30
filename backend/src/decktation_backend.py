@@ -47,7 +47,7 @@ from controller_debug_report import collect_runtime_metadata
 from controller_debug_session import ControllerDebugSession, ACTIVE
 from review_gesture import ReviewGesture
 from plugin_update import PluginUpdater, cleanup_stale
-from tinyasr_languages import effective_language
+from tinyasr_languages import effective_language, TINYASR_MODEL_ID
 
 # Decky plugins run outside the desktop user's login environment.  Configure
 # the PipeWire runtime before sounddevice is imported by wow_voice_chat.
@@ -207,7 +207,7 @@ DEFAULT_BUTTON_CONFIG = {
     "spokenPunctuation": False,
 }
 
-SUPPORTED_WHISPER_MODEL_SIZES = {"base", "small", "medium", "parakeet-v3", "parakeet-ultra", "tinyasr-en"}
+SUPPORTED_WHISPER_MODEL_SIZES = {"base", "small", "medium", "parakeet-v3", "parakeet-ultra", TINYASR_MODEL_ID}
 SUPPORTED_RECORDING_INDICATORS = {"overlay", "none"}
 
 SUPPORTED_WHISPER_LANGUAGES = {
@@ -1538,7 +1538,7 @@ class Plugin:
             service = Plugin.voice_service
             # Only TinyASR restarts its worker on a language change (Whisper and
             # Parakeet take the language per request), so only guard that case.
-            if (service and getattr(service, "model_size", None) == "tinyasr-en"
+            if (service and getattr(service, "model_size", None) == TINYASR_MODEL_ID
                     and (getattr(service, "is_recording", False) is True
                          or getattr(service, "is_transcribing", False) is True)):
                 return {"success": False, "error": "Finish the current dictation before changing the language."}
@@ -1719,7 +1719,7 @@ class Plugin:
         return {"success": True, "can_delete": game not in builtin_profiles,
                 "transcription_language": ("auto" if config["modelSize"].startswith("parakeet-")
                                            else effective_language(config["transcriptionLanguage"])
-                                           if config["modelSize"] == wow_voice_chat.TINYASR_MODEL["id"]
+                                           if config["modelSize"] == TINYASR_MODEL_ID
                                            else config["transcriptionLanguage"]),
                 "profile": {
             "hotwords": profile.get("hotwords", []),
