@@ -30,6 +30,12 @@ def parakeet_command(interpreter, script, model, port):
             '--model', str(model), '--host', '127.0.0.1', '--port', str(port)]
 
 
+def tinyasr_command(interpreter, script, model, native_lib, vad, para, port):
+    return ['/usr/bin/python3', str(Path(__file__).resolve()), str(interpreter), str(script),
+            '--model', str(model), '--lib', str(native_lib), '--vad', str(vad),
+            '--para', str(para), '--host', '127.0.0.1', '--port', str(port)]
+
+
 class ResidentWhisper:
     def __init__(self, binary, model, environment, use_gpu=True, timeout=60, command=None):
         self.process = None
@@ -76,7 +82,7 @@ class ResidentWhisper:
     def _tail(self):
         return self.log_path.read_text(errors='replace')[-2000:]
 
-    def transcribe(self, wav_path, language, prompt):
+    def transcribe(self, wav_path, language, prompt, *, hotwords=None):
         if self.process.poll() is not None:
             raise RuntimeError(f'Resident {self.device} worker died: ' + self._tail())
         # Send every mutable decoding option on every request, including empty
@@ -90,6 +96,9 @@ class ResidentWhisper:
                   # Dictation consumes text only, so skip word timing work.
                   'token_timestamps': 'false',
                   'translate': 'false'}
+        if hotwords is not None:
+            # TinyASR uses this separate field for its high-priority title bias.
+            fields['hotwords'] = hotwords
         boundary = 'decktation-' + uuid.uuid4().hex
         body = bytearray()
         for key, value in fields.items():

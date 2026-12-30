@@ -47,6 +47,7 @@ from controller_debug_report import collect_runtime_metadata
 from controller_debug_session import ControllerDebugSession, ACTIVE
 from review_gesture import ReviewGesture
 from plugin_update import PluginUpdater, cleanup_stale
+from tinyasr_languages import effective_language, TINYASR_MODEL_ID
 
 # Decky plugins run outside the desktop user's login environment.  Configure
 # the PipeWire runtime before sounddevice is imported by wow_voice_chat.
@@ -206,7 +207,7 @@ DEFAULT_BUTTON_CONFIG = {
     "spokenPunctuation": False,
 }
 
-SUPPORTED_WHISPER_MODEL_SIZES = {"base", "small", "medium", "parakeet-v3", "parakeet-ultra"}
+SUPPORTED_WHISPER_MODEL_SIZES = {"base", "small", "medium", "parakeet-v3", "parakeet-ultra", TINYASR_MODEL_ID}
 SUPPORTED_RECORDING_INDICATORS = {"overlay", "none"}
 
 SUPPORTED_WHISPER_LANGUAGES = {
@@ -1532,18 +1533,38 @@ class Plugin:
             return {"success": False, "error": str(e)}
 
     async def set_transcription_options(self, language: str = "auto", translateToEnglish: bool = False):
-        """Set whisper.cpp language selection."""
+        """Set the transcription language; TinyASR reloads its per-language pack."""
+        with Plugin.controller_lock:
+            service = Plugin.voice_service
+            # Only TinyASR restarts its worker on a language change (Whisper and
+            # Parakeet take the language per request), so only guard that case.
+            if (service and getattr(service, "model_size", None) == TINYASR_MODEL_ID
+                    and (getattr(service, "is_recording", False) is True
+                         or getattr(service, "is_transcribing", False) is True)):
+                return {"success": False, "error": "Finish the current dictation before changing the language."}
         try:
             language = _normalize_transcription_language(language)
             config = _read_button_config()
+            previous_language = config.get("transcriptionLanguage", "auto")
             config["transcriptionLanguage"] = language
             config["translateToEnglish"] = False
             _write_button_config(config)
 
+            reloaded = False
             if Plugin.voice_service:
-                Plugin.voice_service.set_transcription_options(
+                reloaded = Plugin.voice_service.is_model_ready()
+                success = await asyncio.to_thread(
+                    Plugin.voice_service.set_transcription_options,
                     None if language == "auto" else language,
                 )
+                if not success:
+                    # Do not leave a language persisted that failed to load, or a
+                    # restart would retry it and break dictation again.
+                    config["transcriptionLanguage"] = previous_language
+                    _write_button_config(config)
+                    return {"success": False,
+                            "error": Plugin.voice_service.model_load_error
+                            or "Could not load the TinyASR model for this language."}
 
             logger.info(
                 "Transcription options updated: "
@@ -1553,6 +1574,7 @@ class Plugin:
                 "success": True,
                 "language": language,
                 "translateToEnglish": False,
+                "reloaded": reloaded,
             }
         except Exception as e:
             logger.error(f"Error setting transcription options: {traceback.format_exc()}")
@@ -1696,6 +1718,8 @@ class Plugin:
             builtin_profiles = json.load(source)
         return {"success": True, "can_delete": game not in builtin_profiles,
                 "transcription_language": ("auto" if config["modelSize"].startswith("parakeet-")
+                                           else effective_language(config["transcriptionLanguage"])
+                                           if config["modelSize"] == TINYASR_MODEL_ID
                                            else config["transcriptionLanguage"]),
                 "profile": {
             "hotwords": profile.get("hotwords", []),

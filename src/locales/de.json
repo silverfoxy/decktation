@@ -296,5 +296,10 @@
   "Ctrl+Enter": "Strg+Enter",
   "Shift+Enter": "Umschalt+Enter",
   "Ctrl+Shift+Enter": "Strg+Umschalt+Enter",
-  "None (chat already open)": "Keine (Chat bereits geöffnet)"
+  "None (chat already open)": "Keine (Chat bereits geöffnet)",
+  "TinyASR": "TinyASR",
+  "Multilingual": "Mehrsprachig",
+  "TinyASR languages": "TinyASR-Sprachen",
+  "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR läuft lokal auf der CPU und lädt ein Modell für die ausgewählte Sprache herunter.",
+  "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR lädt das Modell für die ausgewählte Sprache herunter. Sprachen ohne Paket verwenden Englisch."
 }

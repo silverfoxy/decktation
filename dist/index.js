@@ -45,10 +45,10 @@
         }
     }
 
-    var _manifest = {"name":"Decktation","version":"0.3.31","author":"silverfoxy","flags":["root"],"api_version":1,"publish":{"tags":["voice","dictation","speech-to-text","input","chat","gaming","accessibility"],"description":"Push-to-talk dictation for Steam Deck. Context-aware speech-to-text using whisper.cpp.","image":"https://raw.githubusercontent.com/silverfoxy/decktation/master/store-card.png"}};
+    var _manifest = {"name":"Decktation","version":"0.4.0","author":"silverfoxy","flags":["root"],"api_version":1,"publish":{"tags":["voice","dictation","speech-to-text","input","chat","gaming","accessibility"],"description":"Push-to-talk dictation for Steam Deck. Context-aware speech-to-text using whisper.cpp.","image":"https://raw.githubusercontent.com/silverfoxy/decktation/master/store-card.png"}};
 
     const manifest = _manifest;
-    const API_VERSION = 2;
+    const API_VERSION = 3;
     if (!manifest?.name) {
         throw new Error('[@decky/api]: Failed to find plugin manifest.');
     }
@@ -71,6 +71,7 @@
     const callable = api.callable;
     api.addEventListener;
     api.removeEventListener;
+    api.tabsHook;
     const routerHook = api.routerHook;
     const toaster = api.toaster;
     api.openFilePicker;
@@ -126,6 +127,8 @@
     var Mute$9 = "Mute";
     var On$9 = "On";
     var Off$9 = "Off";
+    var TinyASR$9 = "TinyASR";
+    var Multilingual$9 = "Multilingual";
     var en$1 = {
       Back: Back$9,
       Enable: Enable$9,
@@ -424,7 +427,12 @@
       "Ctrl+Enter": "Ctrl+Enter",
       "Shift+Enter": "Shift+Enter",
       "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
-      "None (chat already open)": "None (chat already open)"
+      "None (chat already open)": "None (chat already open)",
+      TinyASR: TinyASR$9,
+      Multilingual: Multilingual$9,
+      "TinyASR languages": "TinyASR languages",
+      "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR runs locally on the CPU and downloads a model for the selected language.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR downloads the model for the selected language. Languages without a pack use English."
     };
 
     var af = "Afrikaans";
@@ -675,6 +683,8 @@
     var Mute$8 = "Silenciar";
     var On$8 = "Activado";
     var Off$8 = "Desactivado";
+    var TinyASR$8 = "TinyASR";
+    var Multilingual$8 = "Multilingüe";
     var es = {
       Back: Back$8,
       Enable: Enable$8,
@@ -973,7 +983,12 @@
       "Ctrl+Enter": "Ctrl+Intro",
       "Shift+Enter": "Mayús+Intro",
       "Ctrl+Shift+Enter": "Ctrl+Mayús+Intro",
-      "None (chat already open)": "Ninguno (chat ya abierto)"
+      "None (chat already open)": "Ninguno (chat ya abierto)",
+      TinyASR: TinyASR$8,
+      Multilingual: Multilingual$8,
+      "TinyASR languages": "Idiomas de TinyASR",
+      "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR se ejecuta localmente en la CPU y descarga un modelo para el idioma seleccionado.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR descarga el modelo del idioma seleccionado. Los idiomas sin paquete usan inglés."
     };
 
     var Back$7 = "Назад";
@@ -1021,6 +1036,8 @@
     var Mute$7 = "Без звука";
     var On$7 = "Вкл.";
     var Off$7 = "Выкл.";
+    var TinyASR$7 = "TinyASR";
+    var Multilingual$7 = "Многоязычная";
     var ru = {
       Back: Back$7,
       Enable: Enable$7,
@@ -1319,7 +1336,12 @@
       "Ctrl+Enter": "Ctrl+Enter",
       "Shift+Enter": "Shift+Enter",
       "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
-      "None (chat already open)": "Нет (чат уже открыт)"
+      "None (chat already open)": "Нет (чат уже открыт)",
+      TinyASR: TinyASR$7,
+      Multilingual: Multilingual$7,
+      "TinyASR languages": "Языки TinyASR",
+      "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR работает локально на ЦП и загружает модель для выбранного языка.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR загружает модель для выбранного языка. Языки без пакета используют английский."
     };
 
     var Back$6 = "Voltar";
@@ -1367,6 +1389,8 @@
     var Mute$6 = "Silenciar";
     var On$6 = "Ativado";
     var Off$6 = "Desativado";
+    var TinyASR$6 = "TinyASR";
+    var Multilingual$6 = "Multilíngue";
     var pt = {
       Back: Back$6,
       Enable: Enable$6,
@@ -1665,7 +1689,12 @@
       "Ctrl+Enter": "Ctrl+Enter",
       "Shift+Enter": "Shift+Enter",
       "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
-      "None (chat already open)": "Nenhum (chat já aberto)"
+      "None (chat already open)": "Nenhum (chat já aberto)",
+      TinyASR: TinyASR$6,
+      Multilingual: Multilingual$6,
+      "TinyASR languages": "Idiomas do TinyASR",
+      "TinyASR runs locally on the CPU and downloads a model for the selected language.": "O TinyASR funciona localmente na CPU e transfere o modelo do idioma selecionado.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "O TinyASR transfere o modelo do idioma selecionado. Idiomas sem pacote usam inglês."
     };
 
     var Back$5 = "Wstecz";
@@ -1713,6 +1742,8 @@
     var Mute$5 = "Wycisz";
     var On$5 = "Włączone";
     var Off$5 = "Wyłączone";
+    var TinyASR$5 = "TinyASR";
+    var Multilingual$5 = "Wielojęzyczny";
     var pl = {
       Back: Back$5,
       Enable: Enable$5,
@@ -2011,7 +2042,12 @@
       "Ctrl+Enter": "Ctrl+Enter",
       "Shift+Enter": "Shift+Enter",
       "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
-      "None (chat already open)": "Brak (czat już otwarty)"
+      "None (chat already open)": "Brak (czat już otwarty)",
+      TinyASR: TinyASR$5,
+      Multilingual: Multilingual$5,
+      "TinyASR languages": "Języki TinyASR",
+      "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR działa lokalnie na CPU i pobiera model dla wybranego języka.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR pobiera model wybranego języka. Języki bez pakietu używają angielskiego."
     };
 
     var Back$4 = "뒤로";
@@ -2059,6 +2095,8 @@
     var Mute$4 = "음소거";
     var On$4 = "켜짐";
     var Off$4 = "꺼짐";
+    var TinyASR$4 = "TinyASR";
+    var Multilingual$4 = "다국어";
     var ko = {
       Back: Back$4,
       Enable: Enable$4,
@@ -2357,7 +2395,12 @@
       "Ctrl+Enter": "Ctrl+Enter",
       "Shift+Enter": "Shift+Enter",
       "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
-      "None (chat already open)": "없음 (채팅이 이미 열림)"
+      "None (chat already open)": "없음 (채팅이 이미 열림)",
+      TinyASR: TinyASR$4,
+      Multilingual: Multilingual$4,
+      "TinyASR languages": "TinyASR 언어",
+      "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR은 로컬 CPU에서 실행되며 선택한 언어의 모델을 내려받습니다.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR은 선택한 언어의 모델을 내려받습니다. 팩이 없는 언어는 영어를 사용합니다."
     };
 
     var Back$3 = "戻る";
@@ -2405,6 +2448,8 @@
     var Mute$3 = "ミュート";
     var On$3 = "オン";
     var Off$3 = "オフ";
+    var TinyASR$3 = "TinyASR";
+    var Multilingual$3 = "多言語";
     var ja = {
       Back: Back$3,
       Enable: Enable$3,
@@ -2703,7 +2748,12 @@
       "Ctrl+Enter": "Ctrl+Enter",
       "Shift+Enter": "Shift+Enter",
       "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
-      "None (chat already open)": "なし（チャットは開いています）"
+      "None (chat already open)": "なし（チャットは開いています）",
+      TinyASR: TinyASR$3,
+      Multilingual: Multilingual$3,
+      "TinyASR languages": "TinyASR の言語",
+      "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR はローカルの CPU で動作し、選択した言語のモデルをダウンロードします。",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR は選択した言語のモデルをダウンロードします。パックがない言語は英語を使用します。"
     };
 
     var Back$2 = "Zurück";
@@ -2751,6 +2801,8 @@
     var Mute$2 = "Stumm";
     var On$2 = "Ein";
     var Off$2 = "Aus";
+    var TinyASR$2 = "TinyASR";
+    var Multilingual$2 = "Mehrsprachig";
     var de = {
       Back: Back$2,
       Enable: Enable$2,
@@ -3049,7 +3101,12 @@
       "Ctrl+Enter": "Strg+Enter",
       "Shift+Enter": "Umschalt+Enter",
       "Ctrl+Shift+Enter": "Strg+Umschalt+Enter",
-      "None (chat already open)": "Keine (Chat bereits geöffnet)"
+      "None (chat already open)": "Keine (Chat bereits geöffnet)",
+      TinyASR: TinyASR$2,
+      Multilingual: Multilingual$2,
+      "TinyASR languages": "TinyASR-Sprachen",
+      "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR läuft lokal auf der CPU und lädt ein Modell für die ausgewählte Sprache herunter.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR lädt das Modell für die ausgewählte Sprache herunter. Sprachen ohne Paket verwenden Englisch."
     };
 
     var Back$1 = "Retour";
@@ -3097,6 +3154,8 @@
     var Mute$1 = "Couper le son";
     var On$1 = "Activé";
     var Off$1 = "Désactivé";
+    var TinyASR$1 = "TinyASR";
+    var Multilingual$1 = "Multilingue";
     var fr = {
       Back: Back$1,
       Enable: Enable$1,
@@ -3395,7 +3454,12 @@
       "Ctrl+Enter": "Ctrl+Entrée",
       "Shift+Enter": "Maj+Entrée",
       "Ctrl+Shift+Enter": "Ctrl+Maj+Entrée",
-      "None (chat already open)": "Aucune (chat déjà ouvert)"
+      "None (chat already open)": "Aucune (chat déjà ouvert)",
+      TinyASR: TinyASR$1,
+      Multilingual: Multilingual$1,
+      "TinyASR languages": "Langues TinyASR",
+      "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR fonctionne localement sur le processeur et télécharge un modèle pour la langue sélectionnée.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR télécharge le modèle de la langue sélectionnée. Les langues sans paquet utilisent l’anglais."
     };
 
     var Back = "返回";
@@ -3443,6 +3507,8 @@
     var Mute = "静音";
     var On = "开启";
     var Off = "关闭";
+    var TinyASR = "TinyASR";
+    var Multilingual = "多语言";
     var zh = {
       Back: Back,
       Enable: Enable,
@@ -3741,7 +3807,12 @@
       "Ctrl+Enter": "Ctrl+Enter",
       "Shift+Enter": "Shift+Enter",
       "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
-      "None (chat already open)": "无（聊天已打开）"
+      "None (chat already open)": "无（聊天已打开）",
+      TinyASR: TinyASR,
+      Multilingual: Multilingual,
+      "TinyASR languages": "TinyASR 语言",
+      "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR 在本地 CPU 上运行，并下载所选语言的模型。",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR 会下载所选语言的模型。没有语言包的语言使用英语。"
     };
 
     const catalogs = { en: en$1, es, ru, pt, pl, ko, ja, de, fr, zh };
@@ -12664,7 +12735,7 @@
         }
     }
 
-    var version = "0.3.31";
+    var version = "0.4.0";
 
     // Read the actual QAM surface. Document visibility alone does not establish
     // whether a persistent Steam sidebar is on screen.
@@ -13063,8 +13134,9 @@
                 { data: "parakeet-v3", label: "V3" },
                 { data: "parakeet-ultra", label: "Ultra · More accurate" },
             ] },
+        { data: "tinyasr", label: "TinyASR", variants: [{ data: "tinyasr-en", label: "Multilingual" }] },
     ];
-    const modelTypeOf = (modelId) => modelId.startsWith("parakeet") ? "parakeet" : "whisper";
+    const modelTypeOf = (modelId) => modelId === "tinyasr-en" ? "tinyasr" : modelId.startsWith("parakeet") ? "parakeet" : "whisper";
     const modelLabel = (modelId, translate) => {
         const type = MODEL_TYPES.find(item => item.data === modelTypeOf(modelId));
         const variant = type?.variants.find(item => item.data === modelId);
@@ -13074,6 +13146,9 @@
     const byLanguageName = (left, right) => String(left.label).localeCompare(String(right.label));
     const POPULAR_LANGUAGE_OPTIONS = WHISPER_LANGUAGE_OPTIONS.filter(option => POPULAR_STEAM_LANGUAGE_CODES.has(String(option.data))).sort(byLanguageName);
     const OTHER_LANGUAGE_OPTIONS = WHISPER_LANGUAGE_OPTIONS.filter(option => option.data !== "auto" && !POPULAR_STEAM_LANGUAGE_CODES.has(String(option.data))).sort(byLanguageName);
+    // Languages the pinned TinyASR packs cover. Others fall back to English.
+    const TINYASR_LANGUAGE_CODES = new Set(["af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bs", "cs", "da", "de", "el", "en", "es", "et", "fa", "fi", "fr", "gu", "he", "hi", "hr", "hu", "hy", "id", "is", "it", "ja", "ka", "kk", "km", "kn", "ko", "ku", "ky", "lo", "lt", "lv", "mk", "ml", "mn", "mr", "ms", "my", "nl", "no", "or", "pa", "pl", "pt", "ro", "ru", "si", "sk", "sl", "sq", "sr", "sv", "ta", "te", "tg", "th", "tk", "tr", "tt", "uk", "ur", "uz", "vi", "yue", "zh"]);
+    const TINYASR_LANGUAGE_OPTIONS = WHISPER_LANGUAGE_OPTIONS.filter(option => TINYASR_LANGUAGE_CODES.has(String(option.data))).sort(byLanguageName);
     const PRESET_DISPLAY_NAMES = {
         wow: "World of Warcraft",
         guildwars2: "Guild Wars 2",
@@ -13212,11 +13287,12 @@
                             ? `${t("Recording controller input")} · ${controllerSeconds} ${t("seconds remaining")}`
                             : t("Start 30-second capture");
         const [modelSize, setModelSize] = React.useState("base");
-        const [modelTypeView, setModelTypeView] = React.useState("whisper");
-        React.useEffect(() => { setModelTypeView(modelTypeOf(modelSize)); }, [modelSize]);
         const [transcriptionLanguage, setTranscriptionLanguage] = React.useState("auto");
         const parakeetSelected = modelTypeOf(modelSize) === "parakeet";
-        const effectiveTranscriptionLanguage = parakeetSelected ? "auto" : transcriptionLanguage;
+        const tinyasrSelected = modelTypeOf(modelSize) === "tinyasr";
+        const effectiveTranscriptionLanguage = tinyasrSelected
+            ? (TINYASR_LANGUAGE_CODES.has(transcriptionLanguage) ? transcriptionLanguage : "en")
+            : parakeetSelected ? "auto" : transcriptionLanguage;
         const [spokenPunctuation, setSpokenPunctuation] = React.useState(false);
         const [lastTranscription, setLastTranscription] = React.useState("");
         const [lastTranscriptionTime, setLastTranscriptionTime] = React.useState("");
@@ -13579,6 +13655,36 @@
                 setRpcError(result.error || t("Could not update language setting"));
             }
         };
+        // Applying a model is a single action shared by the type buttons (which pick
+        // the type's default variant) and the variant buttons.
+        const applyModelSize = async (next) => {
+            if (modelLoading || modelChangeInFlight.current)
+                return;
+            modelChangeInFlight.current = true;
+            setRpcError("");
+            setModelLoading(true);
+            setModelDownload(null);
+            try {
+                const result = await setModelSizeRpc(next);
+                if (result.success) {
+                    setModelSize(next);
+                }
+                else if (result.cancelled) {
+                    setModelSize(result.modelSize || modelSize);
+                    setRpcError(t(result.error || "Model download cancelled."));
+                }
+                else
+                    setRpcError(result.error || t("Could not update model size"));
+            }
+            catch (error) {
+                setRpcError(String(error));
+            }
+            finally {
+                modelChangeInFlight.current = false;
+                setModelCancelling(false);
+                setModelLoading(false);
+            }
+        };
         const runTest = async () => {
             if (testPhase !== "idle")
                 return;
@@ -13853,19 +13959,22 @@
                                 React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", disabled: parakeetSelected, onClick: (event) => {
                                         if (parakeetSelected)
                                             return;
-                                        deckyFrontendLib.showContextMenu(React__default["default"].createElement(deckyFrontendLib.Menu, { label: t("Language") },
+                                        deckyFrontendLib.showContextMenu(React__default["default"].createElement(deckyFrontendLib.Menu, { label: t("Language") }, tinyasrSelected ? (React__default["default"].createElement(React__default["default"].Fragment, null,
+                                            React__default["default"].createElement("div", { className: deckyFrontendLib.gamepadContextMenuClasses.MenuSectionHeader }, t("TinyASR languages")),
+                                            TINYASR_LANGUAGE_OPTIONS.map(option => React__default["default"].createElement(deckyFrontendLib.MenuItem, { key: String(option.data), selected: option.data === effectiveTranscriptionLanguage, onSelected: () => { void chooseLanguage(String(option.data)); } }, languageName(String(option.data), String(option.label)))))) : (React__default["default"].createElement(React__default["default"].Fragment, null,
                                             React__default["default"].createElement(deckyFrontendLib.MenuItem, { selected: effectiveTranscriptionLanguage === "auto", onSelected: () => { void chooseLanguage("auto"); } }, t("Auto Detect")),
                                             React__default["default"].createElement("div", { className: deckyFrontendLib.gamepadContextMenuClasses.ContextMenuSeparator }),
                                             React__default["default"].createElement("div", { className: deckyFrontendLib.gamepadContextMenuClasses.MenuSectionHeader }, t("Popular Steam languages")),
                                             POPULAR_LANGUAGE_OPTIONS.map(option => React__default["default"].createElement(deckyFrontendLib.MenuItem, { key: String(option.data), selected: option.data === effectiveTranscriptionLanguage, onSelected: () => { void chooseLanguage(String(option.data)); } }, languageName(String(option.data), String(option.label)))),
                                             React__default["default"].createElement("div", { className: deckyFrontendLib.gamepadContextMenuClasses.ContextMenuSeparator }),
                                             React__default["default"].createElement("div", { className: deckyFrontendLib.gamepadContextMenuClasses.MenuSectionHeader }, t("Other languages")),
-                                            OTHER_LANGUAGE_OPTIONS.map(option => React__default["default"].createElement(deckyFrontendLib.MenuItem, { key: String(option.data), selected: option.data === effectiveTranscriptionLanguage, onSelected: () => { void chooseLanguage(String(option.data)); } }, languageName(String(option.data), String(option.label))))), languageMenuAnchorRef.current || event.currentTarget || undefined);
+                                            OTHER_LANGUAGE_OPTIONS.map(option => React__default["default"].createElement(deckyFrontendLib.MenuItem, { key: String(option.data), selected: option.data === effectiveTranscriptionLanguage, onSelected: () => { void chooseLanguage(String(option.data)); } }, languageName(String(option.data), String(option.label))))))), languageMenuAnchorRef.current || event.currentTarget || undefined);
                                     } },
                                     t("Language"),
                                     ": ",
                                     languageName(effectiveTranscriptionLanguage, String(WHISPER_LANGUAGE_OPTIONS.find(option => option.data === effectiveTranscriptionLanguage)?.label || effectiveTranscriptionLanguage))),
-                                parakeetSelected && React__default["default"].createElement("div", { style: { fontSize: "12px" } }, t("Parakeet automatically detects the spoken language.")))),
+                                parakeetSelected && React__default["default"].createElement("div", { style: { fontSize: "12px" } }, t("Parakeet automatically detects the spoken language.")),
+                                tinyasrSelected && React__default["default"].createElement("div", { style: { fontSize: "12px" } }, t("TinyASR downloads the model for the selected language. Languages without a pack use English.")))),
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement("div", null,
                                 t("Binding"),
@@ -13930,11 +14039,12 @@
                         modelReady && !modelLoading && inferenceDevice && (React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement("div", null, modelTypeOf(modelSize) === "parakeet"
                                 ? t("Parakeet runs on the CPU via transcribe.cpp.")
-                                : inferenceDevice === "gpu"
-                                    ? t("whisper.cpp runs on the GPU via Vulkan.")
-                                    : t("whisper.cpp runs on the CPU.")))),
+                                : tinyasrSelected ? t("TinyASR runs locally on the CPU and downloads a model for the selected language.")
+                                    : inferenceDevice === "gpu"
+                                        ? t("whisper.cpp runs on the GPU via Vulkan.")
+                                        : t("whisper.cpp runs on the CPU.")))),
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
-                            React__default["default"].createElement("div", { style: { fontSize: '12px' } }, modelTypeOf(modelSize) === "parakeet" ? t("Parakeet automatically detects the spoken language.") : t("Base is fastest. Small balances speed and accuracy. Medium is more accurate but slower and may download on first use.")))),
+                            React__default["default"].createElement("div", { style: { fontSize: '12px' } }, tinyasrSelected ? t("TinyASR runs locally on the CPU and downloads a model for the selected language.") : parakeetSelected ? t("Parakeet automatically detects the spoken language.") : t("Base is fastest. Small balances speed and accuracy. Medium is more accurate but slower and may download on first use.")))),
                     React__default["default"].createElement(deckyFrontendLib.PanelSection, { title: t("Sending") },
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement(deckyFrontendLib.DropdownItem, { label: t("Transcription sending"), menuLabel: t("Transcription sending"), rgOptions: [{ data: "immediate", label: t("Send immediately") }, { data: "review", label: t("Review before sending") }, { data: "countdown", label: t("Send after countdown") }], selectedOption: sendingMode, onChange: async (option) => {
@@ -14207,8 +14317,9 @@
                             t(String(option.label)))))),
                 page === "model" && React__default["default"].createElement(React__default["default"].Fragment, null,
                     React__default["default"].createElement(deckyFrontendLib.PanelSection, { title: t("Model type") }, MODEL_TYPES.map(type => React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, { key: type.data },
-                        React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", onClick: () => setModelTypeView(type.data) },
-                            type.data === modelTypeView ? "✓ " : "",
+                        React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", disabled: modelLoading || modelChangeInFlight.current, onClick: () => { const preferred = type.variants[0]?.data; if (preferred)
+                                void applyModelSize(preferred); } },
+                            type.data === modelTypeOf(modelSize) ? "✓ " : "",
                             t(type.label))))),
                     React__default["default"].createElement(deckyFrontendLib.PanelSection, { title: t("Model variant") },
                         rpcError && React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
@@ -14219,36 +14330,8 @@
                             React__default["default"].createElement(ModelDownloadProgress, { progress: modelDownload })),
                         modelStage === "downloading" && React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", disabled: modelCancelling, onClick: cancelDownload }, modelCancelling ? t("Cancelling model download...") : t("Cancel download"))),
-                        (MODEL_TYPES.find(type => type.data === modelTypeView)?.variants || []).map(option => React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, { key: String(option.data) },
-                            React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", disabled: modelLoading || modelChangeInFlight.current, onClick: async () => {
-                                    if (modelLoading || modelChangeInFlight.current)
-                                        return;
-                                    modelChangeInFlight.current = true;
-                                    const next = option.data;
-                                    setRpcError("");
-                                    setModelLoading(true);
-                                    setModelDownload(null);
-                                    try {
-                                        const result = await setModelSizeRpc(next);
-                                        if (result.success) {
-                                            setModelSize(next);
-                                        }
-                                        else if (result.cancelled) {
-                                            setModelSize(result.modelSize || modelSize);
-                                            setRpcError(t(result.error || "Model download cancelled."));
-                                        }
-                                        else
-                                            setRpcError(result.error || t("Could not update model size"));
-                                    }
-                                    catch (error) {
-                                        setRpcError(String(error));
-                                    }
-                                    finally {
-                                        modelChangeInFlight.current = false;
-                                        setModelCancelling(false);
-                                        setModelLoading(false);
-                                    }
-                                } },
+                        (MODEL_TYPES.find(type => type.data === modelTypeOf(modelSize))?.variants || []).map(option => React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, { key: String(option.data) },
+                            React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", disabled: modelLoading || modelChangeInFlight.current, onClick: () => { void applyModelSize(String(option.data)); } },
                                 option.data === modelSize ? "✓ " : "",
                                 t(String(option.label))))))),
                 page === "help" && React__default["default"].createElement(React__default["default"].Fragment, null,

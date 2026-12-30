@@ -296,5 +296,10 @@
   "Ctrl+Enter": "Ctrl+Enter",
   "Shift+Enter": "Shift+Enter",
   "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
-  "None (chat already open)": "なし（チャットは開いています）"
+  "None (chat already open)": "なし（チャットは開いています）",
+  "TinyASR": "TinyASR",
+  "Multilingual": "多言語",
+  "TinyASR languages": "TinyASR の言語",
+  "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR はローカルの CPU で動作し、選択した言語のモデルをダウンロードします。",
+  "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR は選択した言語のモデルをダウンロードします。パックがない言語は英語を使用します。"
 }

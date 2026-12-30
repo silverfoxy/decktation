@@ -97,7 +97,7 @@ class ParakeetEngine:
         return self._session.run(pcm).text
 
 
-def make_server(engine, host, port):
+def make_server(engine, host, port, *, context_fields=False):
     if host != "127.0.0.1":
         raise ValueError("parakeet_server binds 127.0.0.1 only")
     engine_lock = threading.Lock()  # one native session; never run it on two threads
@@ -157,7 +157,15 @@ def make_server(engine, host, port):
                 return
             try:
                 with engine_lock:
-                    text = engine.transcribe(pcm) or ""
+                    if context_fields:
+                        text = engine.transcribe(
+                            pcm,
+                            language=parts.get("language", b"en").decode("utf-8", "replace") or "en",
+                            hotwords=parts.get("hotwords", b"").decode("utf-8", "replace"),
+                            prompt=parts.get("prompt", b"").decode("utf-8", "replace"),
+                        ) or ""
+                    else:
+                        text = engine.transcribe(pcm) or ""
             except Exception as error:  # engine failure must not kill the worker
                 logger.exception("inference failed")
                 self._reply(500, {"error": f"inference failed: {error}"})
