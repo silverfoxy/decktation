@@ -115,12 +115,22 @@ test('TinyASR is visible as an experimental multilingual model and offers its la
   await expect(page.getByRole('button', {name: 'Language: Français'})).toBeEnabled();
 });
 
-test('choosing a model type moves focus to its first variant', async ({ page }) => {
+test('choosing a model type applies its default variant', async ({ page }) => {
+  await page.route('**/api/rpc', async route => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    if (body.method === 'set_model_size') {
+      await route.fulfill({json: {success: true, modelSize: body.args[0]}});
+    } else await route.continue();
+  });
   await page.goto('/');
   await page.getByText('Advanced settings', {exact: true}).click();
   await page.getByRole('button', {name: /Model: /}).click();
-  await page.getByRole('button', {name: /Parakeet/, exact: true}).click();
-  await expect(page.getByRole('button', {name: /V3/})).toBeFocused();
+  await page.getByRole('button', {name: 'Parakeet', exact: true}).click();
+  // The type is now the active model and its default variant is marked, without
+  // a second variant tap.
+  await expect(page.getByRole('button', {name: /Parakeet/})).toContainText('✓');
+  await expect(page.getByRole('button', {name: /V3/})).toContainText('✓');
+  await expect(page.getByRole('button', {name: /Ultra · More accurate/})).toBeVisible();
 });
 
 
