@@ -10,7 +10,7 @@ ARG SDL_COMMIT=829a65d769d935c4852f8159e964312c0957260a
 # holo-base ships glslc, shaderc, binutils, and libusb. Some image versions
 # also ship Vulkan headers as untracked files; install them only when absent.
 RUN pacman -Sydd --noconfirm --dbpath /var/lib/pacman \
-        alsa-lib cmake cppdap curl git libuv python-pip rhash spirv-headers vulkan-icd-loader xclip wayland \
+        alsa-lib cmake cppdap git libuv python-pip rhash spirv-headers vulkan-icd-loader xclip wayland \
     && command -v strip \
     && cmake --version \
     && glslc --version
