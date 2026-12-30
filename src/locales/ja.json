@@ -297,8 +297,9 @@
   "Shift+Enter": "Shift+Enter",
   "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
   "None (chat already open)": "なし（チャットは開いています）",
-  "TinyASR · Experimental": "TinyASR · 実験的",
-  "English only": "英語のみ",
-  "TinyASR runs locally on the CPU. Experimental; English only.": "TinyASR はローカルの CPU で動作します。実験的機能で、英語のみ対応します。",
-  "TinyASR supports English only. Your saved language is unchanged.": "TinyASR は英語のみ対応します。保存済みの言語設定は変更されません。"
+  "TinyASR · Experimental": "TinyASR · Experimental",
+  "Multilingual": "多言語",
+  "TinyASR languages": "TinyASR の言語",
+  "TinyASR runs locally on the CPU. Experimental; multilingual.": "TinyASR はローカルの CPU で動作します。実験的機能で、多言語に対応します。",
+  "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR は選択した言語のモデルをダウンロードします。パックがない言語は英語を使用します。"
 }

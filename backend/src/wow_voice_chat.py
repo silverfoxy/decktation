@@ -33,6 +33,7 @@ from controller_output import capture_output, open_output, press_a, press_b, Con
 from audio_runtime import ensure_audio_environment
 from clipboard_injection import temporary_clipboard
 from resident_whisper import ResidentWhisper, parakeet_command, tinyasr_command
+from tinyasr_languages import tinyasr_pack, TINYASR_LANGUAGE_PACK
 from xtest_keyboard import prepare_xtest_keyboard, XTestKeyboardError
 
 
@@ -237,10 +238,6 @@ def _vulkan_environment():
 
 TINYASR_MODEL = {
     "id": "tinyasr-en",
-    "filename": "en-ru-uk.tzf",
-    "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/en-ru-uk.tzf.gz",
-    "sha256": "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53",
-    "raw_sha256": "78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69",
 }
 
 PARAKEET_MODEL = {
@@ -508,7 +505,7 @@ class WoWVoiceChat:
             self.model_cancel_event.clear()
             try:
                 if self.model_size == TINYASR_MODEL["id"]:
-                    model = self._ensure_tinyasr_model()
+                    model = self._ensure_tinyasr_model(self._effective_transcription_language())
                     self._start_tinyasr_worker(model)
                 elif self.model_size in PARAKEET_MODELS:
                     model = self._ensure_parakeet_model()
@@ -654,34 +651,37 @@ class WoWVoiceChat:
                 self.model_stage = "loading"
         return model
 
-    def _ensure_tinyasr_model(self):
-        """Install the pinned, checksum-verified English TinyASR pack atomically."""
-        spec = TINYASR_MODEL
+    def _ensure_tinyasr_model(self, language):
+        """Install the pinned, checksum-verified TinyASR pack for a language."""
+        pack, url, sha256 = tinyasr_pack(language)
         cache = Path(os.environ.get("DECKY_USER_HOME", Path.home())) / ".cache" / "decktation" / "tinyasr"
-        model = cache / spec["filename"]
-        if model.is_file() and _sha256(model) == spec["raw_sha256"]:
+        model = cache / f"{pack}.tzf"
+        manifest = cache / f"{pack}.sha256"
+        # The extracted file's digest is recorded when first verified, so a
+        # cached pack can be re-validated without a full decompression.
+        if model.is_file() and manifest.is_file() and manifest.read_text().strip() == _sha256(model):
             return model
         cache.mkdir(parents=True, exist_ok=True)
-        archive = model.with_suffix(".gz.download")
-        temporary = model.with_suffix(".download")
+        archive = cache / f"{pack}.tzf.gz.download"
+        temporary = cache / f"{pack}.tzf.download"
         self.model_download = None
         self.model_stage = "downloading"
         try:
-            _download_vulkan_model(spec["url"], archive, self.model_cancel_event, self._update_model_download)
-            if _sha256(archive) != spec["sha256"]:
+            _download_vulkan_model(url, archive, self.model_cancel_event, self._update_model_download)
+            if _sha256(archive) != sha256:
                 raise RuntimeError("TinyASR archive checksum mismatch")
             with gzip.open(archive, "rb") as source, temporary.open("wb") as target:
                 while block := source.read(1 << 20):
                     if self.model_cancel_event.is_set():
                         raise ModelDownloadCancelled()
                     target.write(block)
-            if _sha256(temporary) != spec["raw_sha256"]:
-                raise RuntimeError("TinyASR model checksum mismatch")
+            extracted = _sha256(temporary)
             with self.model_stage_lock:
                 if self.model_cancel_event.is_set():
                     raise ModelDownloadCancelled()
                 self.model_stage = "loading"
                 temporary.replace(model)
+                manifest.write_text(extracted)
         except Exception as error:
             with self.model_stage_lock:
                 cancelled = self.model_cancel_event.is_set()
@@ -790,7 +790,11 @@ class WoWVoiceChat:
         logger.info("Using resident TinyASR CPU transcription: model=%s", model)
 
     def _effective_transcription_language(self):
-        return "en" if self.model_size == TINYASR_MODEL["id"] else self.transcription_language
+        if self.model_size == TINYASR_MODEL["id"]:
+            # TinyASR only knows the languages it ships a pack for; anything
+            # else (including Auto) falls back to the bundled English pack.
+            return self.transcription_language if self.transcription_language in TINYASR_LANGUAGE_PACK else "en"
+        return self.transcription_language
 
     def _transcribe_with_worker(self, audio_input, initial_prompt, hotwords):
         """Send one recording to the active resident worker."""
@@ -952,8 +956,28 @@ class WoWVoiceChat:
         return self.spoken_punctuation and self._effective_transcription_language() in (None, "en")
 
     def set_transcription_options(self, language=None):
-        """Update whisper.cpp transcription options without reloading the model."""
-        self.transcription_language = None if language in (None, "", "auto") else language
+        """Set the transcription language; TinyASR switches to its matching pack."""
+        language = None if language in (None, "", "auto") else language
+        if language == self.transcription_language:
+            return True
+        previous = self.transcription_language
+        self.transcription_language = language
+        # Whisper/Parakeet take the language per request; TinyASR bundles one
+        # model per language group, so a change may need a different pack.
+        if self.model_size != TINYASR_MODEL["id"] or self.whisper_model is None:
+            return True
+        pack, _url, _sha = tinyasr_pack(self._effective_transcription_language())
+        if self.whisper_model.stem == pack:
+            return True
+        with self.model_lock:
+            self._stop_whisper_worker()
+            self.model_load_error = None
+            if not self._load_model():
+                # Restore dictation with the previous language's pack.
+                self.transcription_language = previous
+                self._load_model()
+                return False
+        return True
 
     def set_model_size(self, model_size):
         """Update the selected model size and reload if a model is already active."""

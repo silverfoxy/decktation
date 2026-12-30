@@ -61,12 +61,12 @@ class TinyASREngine:
     def __exit__(self, *_):
         self.close()
 
-    def transcribe(self, pcm, *, hotwords="", prompt=""):
+    def transcribe(self, pcm, *, language="en", hotwords="", prompt=""):
         if not self._model:
             raise RuntimeError("TinyASR engine is closed")
         samples = np.ascontiguousarray(pcm, dtype=np.float32)
         error = ctypes.create_string_buffer(_ERROR_SIZE)
-        file = self._lib.tinyasr_file_new(self._model, b"en", 4, error, len(error))
+        file = self._lib.tinyasr_file_new(self._model, language.encode("utf-8"), 4, error, len(error))
         if not file:
             raise RuntimeError(f"TinyASR file creation failed: {error.value.decode('utf-8', 'replace')}")
         words = []

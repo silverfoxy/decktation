@@ -127,6 +127,7 @@
     var Mute$9 = "Mute";
     var On$9 = "On";
     var Off$9 = "Off";
+    var Multilingual$9 = "Multilingual";
     var en$1 = {
       Back: Back$9,
       Enable: Enable$9,
@@ -427,9 +428,10 @@
       "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
       "None (chat already open)": "None (chat already open)",
       "TinyASR · Experimental": "TinyASR · Experimental",
-      "English only": "English only",
-      "TinyASR runs locally on the CPU. Experimental; English only.": "TinyASR runs locally on the CPU. Experimental; English only.",
-      "TinyASR supports English only. Your saved language is unchanged.": "TinyASR supports English only. Your saved language is unchanged."
+      Multilingual: Multilingual$9,
+      "TinyASR languages": "TinyASR languages",
+      "TinyASR runs locally on the CPU. Experimental; multilingual.": "TinyASR runs locally on the CPU. Experimental; multilingual.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR downloads the model for the selected language. Languages without a pack use English."
     };
 
     var af = "Afrikaans";
@@ -680,6 +682,7 @@
     var Mute$8 = "Silenciar";
     var On$8 = "Activado";
     var Off$8 = "Desactivado";
+    var Multilingual$8 = "Multilingüe";
     var es = {
       Back: Back$8,
       Enable: Enable$8,
@@ -980,9 +983,10 @@
       "Ctrl+Shift+Enter": "Ctrl+Mayús+Intro",
       "None (chat already open)": "Ninguno (chat ya abierto)",
       "TinyASR · Experimental": "TinyASR · Experimental",
-      "English only": "Solo inglés",
-      "TinyASR runs locally on the CPU. Experimental; English only.": "TinyASR se ejecuta localmente en la CPU. Experimental; solo inglés.",
-      "TinyASR supports English only. Your saved language is unchanged.": "TinyASR solo admite inglés. Tu idioma guardado no cambia."
+      Multilingual: Multilingual$8,
+      "TinyASR languages": "Idiomas de TinyASR",
+      "TinyASR runs locally on the CPU. Experimental; multilingual.": "TinyASR se ejecuta localmente en la CPU. Experimental; multilingüe.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR descarga el modelo del idioma seleccionado. Los idiomas sin paquete usan inglés."
     };
 
     var Back$7 = "Назад";
@@ -1030,6 +1034,7 @@
     var Mute$7 = "Без звука";
     var On$7 = "Вкл.";
     var Off$7 = "Выкл.";
+    var Multilingual$7 = "Многоязычная";
     var ru = {
       Back: Back$7,
       Enable: Enable$7,
@@ -1329,10 +1334,11 @@
       "Shift+Enter": "Shift+Enter",
       "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
       "None (chat already open)": "Нет (чат уже открыт)",
-      "TinyASR · Experimental": "TinyASR · Экспериментальная модель",
-      "English only": "Только английский",
-      "TinyASR runs locally on the CPU. Experimental; English only.": "TinyASR работает локально на ЦП. Экспериментальная модель; только английский язык.",
-      "TinyASR supports English only. Your saved language is unchanged.": "TinyASR поддерживает только английский язык. Сохранённый язык не изменится."
+      "TinyASR · Experimental": "TinyASR · Experimental",
+      Multilingual: Multilingual$7,
+      "TinyASR languages": "Языки TinyASR",
+      "TinyASR runs locally on the CPU. Experimental; multilingual.": "TinyASR работает локально на ЦП. Экспериментальная модель; многоязычная.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR загружает модель для выбранного языка. Языки без пакета используют английский."
     };
 
     var Back$6 = "Voltar";
@@ -1380,6 +1386,7 @@
     var Mute$6 = "Silenciar";
     var On$6 = "Ativado";
     var Off$6 = "Desativado";
+    var Multilingual$6 = "Multilíngue";
     var pt = {
       Back: Back$6,
       Enable: Enable$6,
@@ -1680,9 +1687,10 @@
       "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
       "None (chat already open)": "Nenhum (chat já aberto)",
       "TinyASR · Experimental": "TinyASR · Experimental",
-      "English only": "Apenas inglês",
-      "TinyASR runs locally on the CPU. Experimental; English only.": "O TinyASR funciona localmente na CPU. Experimental; apenas inglês.",
-      "TinyASR supports English only. Your saved language is unchanged.": "O TinyASR suporta apenas inglês. O idioma guardado não é alterado."
+      Multilingual: Multilingual$6,
+      "TinyASR languages": "Idiomas do TinyASR",
+      "TinyASR runs locally on the CPU. Experimental; multilingual.": "O TinyASR funciona localmente na CPU. Experimental; multilíngue.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "O TinyASR transfere o modelo do idioma selecionado. Idiomas sem pacote usam inglês."
     };
 
     var Back$5 = "Wstecz";
@@ -1730,6 +1738,7 @@
     var Mute$5 = "Wycisz";
     var On$5 = "Włączone";
     var Off$5 = "Wyłączone";
+    var Multilingual$5 = "Wielojęzyczny";
     var pl = {
       Back: Back$5,
       Enable: Enable$5,
@@ -2029,10 +2038,11 @@
       "Shift+Enter": "Shift+Enter",
       "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
       "None (chat already open)": "Brak (czat już otwarty)",
-      "TinyASR · Experimental": "TinyASR · Eksperymentalny",
-      "English only": "Tylko angielski",
-      "TinyASR runs locally on the CPU. Experimental; English only.": "TinyASR działa lokalnie na CPU. Funkcja eksperymentalna; tylko język angielski.",
-      "TinyASR supports English only. Your saved language is unchanged.": "TinyASR obsługuje tylko język angielski. Zapisany język pozostaje bez zmian."
+      "TinyASR · Experimental": "TinyASR · Experimental",
+      Multilingual: Multilingual$5,
+      "TinyASR languages": "Języki TinyASR",
+      "TinyASR runs locally on the CPU. Experimental; multilingual.": "TinyASR działa lokalnie na CPU. Funkcja eksperymentalna; wielojęzyczna.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR pobiera model wybranego języka. Języki bez pakietu używają angielskiego."
     };
 
     var Back$4 = "뒤로";
@@ -2080,6 +2090,7 @@
     var Mute$4 = "음소거";
     var On$4 = "켜짐";
     var Off$4 = "꺼짐";
+    var Multilingual$4 = "다국어";
     var ko = {
       Back: Back$4,
       Enable: Enable$4,
@@ -2379,10 +2390,11 @@
       "Shift+Enter": "Shift+Enter",
       "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
       "None (chat already open)": "없음 (채팅이 이미 열림)",
-      "TinyASR · Experimental": "TinyASR · 실험적",
-      "English only": "영어 전용",
-      "TinyASR runs locally on the CPU. Experimental; English only.": "TinyASR은 로컬 CPU에서 실행됩니다. 실험적 기능이며 영어만 지원합니다.",
-      "TinyASR supports English only. Your saved language is unchanged.": "TinyASR은 영어만 지원합니다. 저장된 언어 설정은 변경되지 않습니다."
+      "TinyASR · Experimental": "TinyASR · Experimental",
+      Multilingual: Multilingual$4,
+      "TinyASR languages": "TinyASR 언어",
+      "TinyASR runs locally on the CPU. Experimental; multilingual.": "TinyASR은 로컬 CPU에서 실행됩니다. 실험적 기능이며 다국어를 지원합니다.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR은 선택한 언어의 모델을 내려받습니다. 팩이 없는 언어는 영어를 사용합니다."
     };
 
     var Back$3 = "戻る";
@@ -2430,6 +2442,7 @@
     var Mute$3 = "ミュート";
     var On$3 = "オン";
     var Off$3 = "オフ";
+    var Multilingual$3 = "多言語";
     var ja = {
       Back: Back$3,
       Enable: Enable$3,
@@ -2729,10 +2742,11 @@
       "Shift+Enter": "Shift+Enter",
       "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
       "None (chat already open)": "なし（チャットは開いています）",
-      "TinyASR · Experimental": "TinyASR · 実験的",
-      "English only": "英語のみ",
-      "TinyASR runs locally on the CPU. Experimental; English only.": "TinyASR はローカルの CPU で動作します。実験的機能で、英語のみ対応します。",
-      "TinyASR supports English only. Your saved language is unchanged.": "TinyASR は英語のみ対応します。保存済みの言語設定は変更されません。"
+      "TinyASR · Experimental": "TinyASR · Experimental",
+      Multilingual: Multilingual$3,
+      "TinyASR languages": "TinyASR の言語",
+      "TinyASR runs locally on the CPU. Experimental; multilingual.": "TinyASR はローカルの CPU で動作します。実験的機能で、多言語に対応します。",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR は選択した言語のモデルをダウンロードします。パックがない言語は英語を使用します。"
     };
 
     var Back$2 = "Zurück";
@@ -2780,6 +2794,7 @@
     var Mute$2 = "Stumm";
     var On$2 = "Ein";
     var Off$2 = "Aus";
+    var Multilingual$2 = "Mehrsprachig";
     var de = {
       Back: Back$2,
       Enable: Enable$2,
@@ -3079,10 +3094,11 @@
       "Shift+Enter": "Umschalt+Enter",
       "Ctrl+Shift+Enter": "Strg+Umschalt+Enter",
       "None (chat already open)": "Keine (Chat bereits geöffnet)",
-      "TinyASR · Experimental": "TinyASR · Experimentell",
-      "English only": "Nur Englisch",
-      "TinyASR runs locally on the CPU. Experimental; English only.": "TinyASR läuft lokal auf der CPU. Experimentell; nur Englisch.",
-      "TinyASR supports English only. Your saved language is unchanged.": "TinyASR unterstützt nur Englisch. Deine gespeicherte Sprache bleibt unverändert."
+      "TinyASR · Experimental": "TinyASR · Experimental",
+      Multilingual: Multilingual$2,
+      "TinyASR languages": "TinyASR-Sprachen",
+      "TinyASR runs locally on the CPU. Experimental; multilingual.": "TinyASR läuft lokal auf der CPU. Experimentell; mehrsprachig.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR lädt das Modell für die ausgewählte Sprache herunter. Sprachen ohne Paket verwenden Englisch."
     };
 
     var Back$1 = "Retour";
@@ -3130,6 +3146,7 @@
     var Mute$1 = "Couper le son";
     var On$1 = "Activé";
     var Off$1 = "Désactivé";
+    var Multilingual$1 = "Multilingue";
     var fr = {
       Back: Back$1,
       Enable: Enable$1,
@@ -3429,10 +3446,11 @@
       "Shift+Enter": "Maj+Entrée",
       "Ctrl+Shift+Enter": "Ctrl+Maj+Entrée",
       "None (chat already open)": "Aucune (chat déjà ouvert)",
-      "TinyASR · Experimental": "TinyASR · Expérimental",
-      "English only": "Anglais uniquement",
-      "TinyASR runs locally on the CPU. Experimental; English only.": "TinyASR fonctionne localement sur le processeur. Expérimental ; anglais uniquement.",
-      "TinyASR supports English only. Your saved language is unchanged.": "TinyASR ne prend en charge que l’anglais. Votre langue enregistrée reste inchangée."
+      "TinyASR · Experimental": "TinyASR · Experimental",
+      Multilingual: Multilingual$1,
+      "TinyASR languages": "Langues TinyASR",
+      "TinyASR runs locally on the CPU. Experimental; multilingual.": "TinyASR fonctionne localement sur le processeur. Expérimental ; multilingue.",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR télécharge le modèle de la langue sélectionnée. Les langues sans paquet utilisent l’anglais."
     };
 
     var Back = "返回";
@@ -3480,6 +3498,7 @@
     var Mute = "静音";
     var On = "开启";
     var Off = "关闭";
+    var Multilingual = "多语言";
     var zh = {
       Back: Back,
       Enable: Enable,
@@ -3779,10 +3798,11 @@
       "Shift+Enter": "Shift+Enter",
       "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
       "None (chat already open)": "无（聊天已打开）",
-      "TinyASR · Experimental": "TinyASR · 实验性",
-      "English only": "仅英语",
-      "TinyASR runs locally on the CPU. Experimental; English only.": "TinyASR 在本地 CPU 上运行。实验性功能；仅支持英语。",
-      "TinyASR supports English only. Your saved language is unchanged.": "TinyASR 仅支持英语。已保存的语言设置不会更改。"
+      "TinyASR · Experimental": "TinyASR · Experimental",
+      Multilingual: Multilingual,
+      "TinyASR languages": "TinyASR 语言",
+      "TinyASR runs locally on the CPU. Experimental; multilingual.": "TinyASR 在本地 CPU 上运行。实验性功能；支持多语言。",
+      "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR 会下载所选语言的模型。没有语言包的语言使用英语。"
     };
 
     const catalogs = { en: en$1, es, ru, pt, pl, ko, ja, de, fr, zh };
@@ -13104,7 +13124,7 @@
                 { data: "parakeet-v3", label: "V3" },
                 { data: "parakeet-ultra", label: "Ultra · More accurate" },
             ] },
-        { data: "tinyasr", label: "TinyASR · Experimental", variants: [{ data: "tinyasr-en", label: "English only" }] },
+        { data: "tinyasr", label: "TinyASR · Experimental", variants: [{ data: "tinyasr-en", label: "Multilingual" }] },
     ];
     const modelTypeOf = (modelId) => modelId === "tinyasr-en" ? "tinyasr" : modelId.startsWith("parakeet") ? "parakeet" : "whisper";
     const modelLabel = (modelId, translate) => {
@@ -13116,6 +13136,9 @@
     const byLanguageName = (left, right) => String(left.label).localeCompare(String(right.label));
     const POPULAR_LANGUAGE_OPTIONS = WHISPER_LANGUAGE_OPTIONS.filter(option => POPULAR_STEAM_LANGUAGE_CODES.has(String(option.data))).sort(byLanguageName);
     const OTHER_LANGUAGE_OPTIONS = WHISPER_LANGUAGE_OPTIONS.filter(option => option.data !== "auto" && !POPULAR_STEAM_LANGUAGE_CODES.has(String(option.data))).sort(byLanguageName);
+    // Languages the pinned TinyASR packs cover. Others fall back to English.
+    const TINYASR_LANGUAGE_CODES = new Set(["af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bs", "cs", "da", "de", "el", "en", "es", "et", "fa", "fi", "fr", "gu", "he", "hi", "hr", "hu", "hy", "id", "is", "it", "ja", "ka", "kk", "km", "kn", "ko", "ku", "ky", "lo", "lt", "lv", "mk", "ml", "mn", "mr", "ms", "my", "nl", "no", "or", "pa", "pl", "pt", "ro", "ru", "si", "sk", "sl", "sq", "sr", "sv", "ta", "te", "tg", "th", "tk", "tr", "tt", "uk", "ur", "uz", "vi", "yue", "zh"]);
+    const TINYASR_LANGUAGE_OPTIONS = WHISPER_LANGUAGE_OPTIONS.filter(option => TINYASR_LANGUAGE_CODES.has(String(option.data))).sort(byLanguageName);
     const PRESET_DISPLAY_NAMES = {
         wow: "World of Warcraft",
         guildwars2: "Guild Wars 2",
@@ -13259,7 +13282,9 @@
         const [transcriptionLanguage, setTranscriptionLanguage] = React.useState("auto");
         const parakeetSelected = modelTypeOf(modelSize) === "parakeet";
         const tinyasrSelected = modelTypeOf(modelSize) === "tinyasr";
-        const effectiveTranscriptionLanguage = tinyasrSelected ? "en" : parakeetSelected ? "auto" : transcriptionLanguage;
+        const effectiveTranscriptionLanguage = tinyasrSelected
+            ? (TINYASR_LANGUAGE_CODES.has(transcriptionLanguage) ? transcriptionLanguage : "en")
+            : parakeetSelected ? "auto" : transcriptionLanguage;
         const [spokenPunctuation, setSpokenPunctuation] = React.useState(false);
         const [lastTranscription, setLastTranscription] = React.useState("");
         const [lastTranscriptionTime, setLastTranscriptionTime] = React.useState("");
@@ -13611,7 +13636,7 @@
         };
         const goBack = () => setPage(page === "microphone-help" ? "diagnostics" : page === "updates" || page === "diagnostics" || page === "help" || page === "model" ? "advanced" : "main");
         const chooseLanguage = async (language) => {
-            if (parakeetSelected || tinyasrSelected)
+            if (parakeetSelected)
                 return;
             const result = await setTranscriptionOptionsRpc(language);
             if (result.success) {
@@ -13893,23 +13918,25 @@
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement("div", { style: { position: 'relative', width: '100%' } },
                                 React__default["default"].createElement("span", { ref: languageMenuAnchorRef, "aria-hidden": "true", style: { position: 'absolute', left: 0, top: 0, width: '1px', height: '1px', pointerEvents: 'none' } }),
-                                React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", disabled: parakeetSelected || tinyasrSelected, onClick: (event) => {
-                                        if (parakeetSelected || tinyasrSelected)
+                                React__default["default"].createElement(deckyFrontendLib.ButtonItem, { layout: "below", disabled: parakeetSelected, onClick: (event) => {
+                                        if (parakeetSelected)
                                             return;
-                                        deckyFrontendLib.showContextMenu(React__default["default"].createElement(deckyFrontendLib.Menu, { label: t("Language") },
+                                        deckyFrontendLib.showContextMenu(React__default["default"].createElement(deckyFrontendLib.Menu, { label: t("Language") }, tinyasrSelected ? (React__default["default"].createElement(React__default["default"].Fragment, null,
+                                            React__default["default"].createElement("div", { className: deckyFrontendLib.gamepadContextMenuClasses.MenuSectionHeader }, t("TinyASR languages")),
+                                            TINYASR_LANGUAGE_OPTIONS.map(option => React__default["default"].createElement(deckyFrontendLib.MenuItem, { key: String(option.data), selected: option.data === effectiveTranscriptionLanguage, onSelected: () => { void chooseLanguage(String(option.data)); } }, languageName(String(option.data), String(option.label)))))) : (React__default["default"].createElement(React__default["default"].Fragment, null,
                                             React__default["default"].createElement(deckyFrontendLib.MenuItem, { selected: effectiveTranscriptionLanguage === "auto", onSelected: () => { void chooseLanguage("auto"); } }, t("Auto Detect")),
                                             React__default["default"].createElement("div", { className: deckyFrontendLib.gamepadContextMenuClasses.ContextMenuSeparator }),
                                             React__default["default"].createElement("div", { className: deckyFrontendLib.gamepadContextMenuClasses.MenuSectionHeader }, t("Popular Steam languages")),
                                             POPULAR_LANGUAGE_OPTIONS.map(option => React__default["default"].createElement(deckyFrontendLib.MenuItem, { key: String(option.data), selected: option.data === effectiveTranscriptionLanguage, onSelected: () => { void chooseLanguage(String(option.data)); } }, languageName(String(option.data), String(option.label)))),
                                             React__default["default"].createElement("div", { className: deckyFrontendLib.gamepadContextMenuClasses.ContextMenuSeparator }),
                                             React__default["default"].createElement("div", { className: deckyFrontendLib.gamepadContextMenuClasses.MenuSectionHeader }, t("Other languages")),
-                                            OTHER_LANGUAGE_OPTIONS.map(option => React__default["default"].createElement(deckyFrontendLib.MenuItem, { key: String(option.data), selected: option.data === effectiveTranscriptionLanguage, onSelected: () => { void chooseLanguage(String(option.data)); } }, languageName(String(option.data), String(option.label))))), languageMenuAnchorRef.current || event.currentTarget || undefined);
+                                            OTHER_LANGUAGE_OPTIONS.map(option => React__default["default"].createElement(deckyFrontendLib.MenuItem, { key: String(option.data), selected: option.data === effectiveTranscriptionLanguage, onSelected: () => { void chooseLanguage(String(option.data)); } }, languageName(String(option.data), String(option.label))))))), languageMenuAnchorRef.current || event.currentTarget || undefined);
                                     } },
                                     t("Language"),
                                     ": ",
                                     languageName(effectiveTranscriptionLanguage, String(WHISPER_LANGUAGE_OPTIONS.find(option => option.data === effectiveTranscriptionLanguage)?.label || effectiveTranscriptionLanguage))),
                                 parakeetSelected && React__default["default"].createElement("div", { style: { fontSize: "12px" } }, t("Parakeet automatically detects the spoken language.")),
-                                tinyasrSelected && React__default["default"].createElement("div", { style: { fontSize: "12px" } }, t("TinyASR supports English only. Your saved language is unchanged.")))),
+                                tinyasrSelected && React__default["default"].createElement("div", { style: { fontSize: "12px" } }, t("TinyASR downloads the model for the selected language. Languages without a pack use English.")))),
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement("div", null,
                                 t("Binding"),
@@ -13974,12 +14001,12 @@
                         modelReady && !modelLoading && inferenceDevice && (React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement("div", null, modelTypeOf(modelSize) === "parakeet"
                                 ? t("Parakeet runs on the CPU via transcribe.cpp.")
-                                : tinyasrSelected ? t("TinyASR runs locally on the CPU. Experimental; English only.")
+                                : tinyasrSelected ? t("TinyASR runs locally on the CPU. Experimental; multilingual.")
                                     : inferenceDevice === "gpu"
                                         ? t("whisper.cpp runs on the GPU via Vulkan.")
                                         : t("whisper.cpp runs on the CPU.")))),
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
-                            React__default["default"].createElement("div", { style: { fontSize: '12px' } }, tinyasrSelected ? t("TinyASR runs locally on the CPU. Experimental; English only.") : parakeetSelected ? t("Parakeet automatically detects the spoken language.") : t("Base is fastest. Small balances speed and accuracy. Medium is more accurate but slower and may download on first use.")))),
+                            React__default["default"].createElement("div", { style: { fontSize: '12px' } }, tinyasrSelected ? t("TinyASR runs locally on the CPU. Experimental; multilingual.") : parakeetSelected ? t("Parakeet automatically detects the spoken language.") : t("Base is fastest. Small balances speed and accuracy. Medium is more accurate but slower and may download on first use.")))),
                     React__default["default"].createElement(deckyFrontendLib.PanelSection, { title: t("Sending") },
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement(deckyFrontendLib.DropdownItem, { label: t("Transcription sending"), menuLabel: t("Transcription sending"), rgOptions: [{ data: "immediate", label: t("Send immediately") }, { data: "review", label: t("Review before sending") }, { data: "countdown", label: t("Send after countdown") }], selectedOption: sendingMode, onChange: async (option) => {

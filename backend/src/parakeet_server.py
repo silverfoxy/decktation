@@ -160,6 +160,7 @@ def make_server(engine, host, port, *, context_fields=False):
                     if context_fields:
                         text = engine.transcribe(
                             pcm,
+                            language=parts.get("language", b"en").decode("utf-8", "replace") or "en",
                             hotwords=parts.get("hotwords", b"").decode("utf-8", "replace"),
                             prompt=parts.get("prompt", b"").decode("utf-8", "replace"),
                         ) or ""

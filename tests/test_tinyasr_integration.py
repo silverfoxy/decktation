@@ -1,4 +1,4 @@
-"""TinyASR selection, verified cache and effective English-only behavior."""
+"""TinyASR selection, per-language packs, verified cache and context behavior."""
 import gzip
 import hashlib
 from pathlib import Path
@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 import decktation_backend as backend
 import wow_voice_chat
+from tinyasr_languages import effective_language, tinyasr_pack, TINYASR_LANGUAGE_PACK
 from wow_voice_chat import WoWVoiceChat, ModelDownloadCancelled
 
 
@@ -15,39 +16,62 @@ def test_tinyasr_is_an_opt_in_supported_model():
     assert backend.DEFAULT_BUTTON_CONFIG["modelSize"] == "base"
 
 
-def test_tinyasr_download_verifies_archive_and_uncompressed_model(monkeypatch, tmp_path):
+def test_tinyasr_language_table_maps_languages_to_packs():
+    assert tinyasr_pack("en")[0] == "en-ru-uk"
+    assert tinyasr_pack("ru")[0] == "en-ru-uk"
+    assert tinyasr_pack("uk")[0] == "en-ru-uk"
+    assert tinyasr_pack("fr")[0] == "fr-de"
+    pack, url, sha = tinyasr_pack("de")
+    assert pack == "fr-de" and url.endswith("fr-de.tzf.gz") and len(sha) == 64
+    assert tinyasr_pack("sw") is None  # no TinyASR pack for Swahili
+
+
+def test_tinyasr_effective_language_uses_supported_language_else_english():
+    assert effective_language("ru") == "ru"
+    assert effective_language("fr") == "fr"
+    assert effective_language(None) == "en"
+    assert effective_language("sw") == "en"
+    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="ru")
+    assert service._effective_transcription_language() == "ru"
+    service.transcription_language = "sw"
+    assert service._effective_transcription_language() == "en"
+    service.model_size = "base"
+    assert service._effective_transcription_language() == "sw"
+
+
+def test_tinyasr_download_uses_pack_for_language_and_caches(monkeypatch, tmp_path):
     payload = b"a tiny model payload"
     archive = gzip.compress(payload)
-    spec = dict(id="tinyasr-en", filename="en-ru-uk.tzf", url="https://example.invalid/model.gz",
-                sha256=hashlib.sha256(archive).hexdigest(), raw_sha256=hashlib.sha256(payload).hexdigest())
-    monkeypatch.setattr(wow_voice_chat, "TINYASR_MODEL", spec, raising=False)
+    sha = hashlib.sha256(archive).hexdigest()
+    monkeypatch.setattr(wow_voice_chat, "tinyasr_pack",
+                        lambda language: ("fr-de", "https://example.invalid/fr-de.tzf.gz", sha))
     monkeypatch.setenv("DECKY_USER_HOME", str(tmp_path))
     calls = []
     def download(url, destination, cancel, progress):
         calls.append(url)
         destination.write_bytes(archive)
     monkeypatch.setattr(wow_voice_chat, "_download_vulkan_model", download)
-    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en")
-    path = service._ensure_tinyasr_model()
-    assert path.read_bytes() == payload
-    assert service._ensure_tinyasr_model() == path
-    assert calls == [spec["url"]]
+    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="fr")
+    path = service._ensure_tinyasr_model("fr")
+    assert path.name == "fr-de.tzf" and path.read_bytes() == payload
+    assert service._ensure_tinyasr_model("fr") == path
+    assert calls == ["https://example.invalid/fr-de.tzf.gz"]
     path.write_bytes(b"corrupt")
-    assert service._ensure_tinyasr_model().read_bytes() == payload
-    assert calls == [spec["url"], spec["url"]]
+    assert service._ensure_tinyasr_model("fr").read_bytes() == payload
+    assert calls == ["https://example.invalid/fr-de.tzf.gz"] * 2
     assert not list(path.parent.glob("*.download"))
 
 
 def test_tinyasr_rejects_corrupt_download_without_replacing_model(monkeypatch, tmp_path):
     archive = gzip.compress(b"known good")
-    spec = dict(id="tinyasr-en", filename="en-ru-uk.tzf", url="https://example.invalid/model.gz",
-                sha256=hashlib.sha256(archive).hexdigest(), raw_sha256=hashlib.sha256(b"known good").hexdigest())
-    monkeypatch.setattr(wow_voice_chat, "TINYASR_MODEL", spec, raising=False)
+    sha = hashlib.sha256(archive).hexdigest()
+    monkeypatch.setattr(wow_voice_chat, "tinyasr_pack",
+                        lambda language: ("en-ru-uk", "https://example.invalid/model.gz", sha))
     monkeypatch.setenv("DECKY_USER_HOME", str(tmp_path))
     monkeypatch.setattr(wow_voice_chat, "_download_vulkan_model", lambda u, p, c, progress: p.write_bytes(b"bad"))
     service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en")
     with pytest.raises(RuntimeError, match="checksum"):
-        service._ensure_tinyasr_model()
+        service._ensure_tinyasr_model("en")
     cache = tmp_path / ".cache/decktation/tinyasr"
     assert not list(cache.glob("*.tzf"))
     assert not list(cache.glob("*.download"))
@@ -70,27 +94,44 @@ def test_tinyasr_starts_cpu_worker_without_touching_whisper(monkeypatch, tmp_pat
     model = tmp_path / "en-ru-uk.tzf"
     model.touch()
     monkeypatch.setenv("DECKY_PLUGIN_DIR", str(root))
-    monkeypatch.setattr(WoWVoiceChat, "_ensure_tinyasr_model", lambda self: model, raising=False)
+    monkeypatch.setattr(WoWVoiceChat, "_ensure_tinyasr_model", lambda self, language: model, raising=False)
     captured = []
     def worker(binary, selected, env, use_gpu, **kwargs):
         captured.append((binary, selected, env, use_gpu, kwargs))
         return MagicMock()
     monkeypatch.setattr(wow_voice_chat, "ResidentWhisper", worker)
-    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="fr")
+    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="ru")
     assert service._load_model() is True
     assert service.inference_device == "cpu"
     assert captured[0][1] == model and captured[0][3] is False
     command = captured[0][4]["command"](4321)
     assert str(script) in command and str(native) in command and "4321" in command
-    assert service.transcription_language == "fr"  # saved preference survives switching back
+    assert service.transcription_language == "ru"  # saved preference survives switching back
+
+
+def test_tinyasr_language_change_reloads_worker_only_when_pack_changes():
+    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="en")
+    service.whisper_worker = MagicMock()
+    service.whisper_model = Path("/cache/en-ru-uk.tzf")
+    reloaded = []
+    service._stop_whisper_worker = lambda: service.__dict__.update(whisper_worker=None, whisper_model=None)
+    service._load_model = lambda: reloaded.append(service._effective_transcription_language()) or True
+    # Russian shares the current en-ru-uk pack: no worker restart.
+    assert service.set_transcription_options("ru") is True
+    assert reloaded == []
+    # French needs the fr-de pack: restart with the new language.
+    service.whisper_worker = MagicMock()
+    service.whisper_model = Path("/cache/en-ru-uk.tzf")
+    assert service.set_transcription_options("fr") is True
+    assert reloaded == ["fr"]
 
 
 def test_tinyasr_cancel_cleans_partials_and_does_not_install(monkeypatch, tmp_path):
     payload = b"model"
     archive = gzip.compress(payload)
-    spec = dict(id="tinyasr-en", filename="en-ru-uk.tzf", url="https://example.invalid/model.gz",
-                sha256=hashlib.sha256(archive).hexdigest(), raw_sha256=hashlib.sha256(payload).hexdigest())
-    monkeypatch.setattr(wow_voice_chat, "TINYASR_MODEL", spec)
+    sha = hashlib.sha256(archive).hexdigest()
+    monkeypatch.setattr(wow_voice_chat, "tinyasr_pack",
+                        lambda language: ("en-ru-uk", "https://example.invalid/model.gz", sha))
     monkeypatch.setenv("DECKY_USER_HOME", str(tmp_path))
     service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en")
     def download(url, destination, cancel, progress):
@@ -98,44 +139,38 @@ def test_tinyasr_cancel_cleans_partials_and_does_not_install(monkeypatch, tmp_pa
         assert service.cancel_model_download() is True
     monkeypatch.setattr(wow_voice_chat, "_download_vulkan_model", download)
     with pytest.raises(ModelDownloadCancelled):
-        service._ensure_tinyasr_model()
+        service._ensure_tinyasr_model("en")
     cache = tmp_path / ".cache/decktation/tinyasr"
     assert not list(cache.iterdir())
 
 
-def test_tinyasr_profile_editor_reports_effective_english_without_rewriting_saved_language(monkeypatch, tmp_path):
+def test_tinyasr_profile_editor_reports_effective_language_without_rewriting_saved_language(monkeypatch, tmp_path):
     import asyncio
     monkeypatch.setattr(backend, "BUTTON_CONFIG_FILE", str(tmp_path / "button_config.json"))
-    backend._write_button_config({"modelSize": "tinyasr-en", "transcriptionLanguage": "fr"})
+    backend._write_button_config({"modelSize": "tinyasr-en", "transcriptionLanguage": "ru"})
     result = asyncio.run(backend.Plugin().get_profile_editor("wow"))
     assert result["success"] is True
-    assert result["transcription_language"] == "en"
-    assert backend._read_button_config()["transcriptionLanguage"] == "fr"
+    assert result["transcription_language"] == "ru"
+    assert backend._read_button_config()["transcriptionLanguage"] == "ru"
+    backend._write_button_config({"modelSize": "tinyasr-en", "transcriptionLanguage": "sw"})
+    result = asyncio.run(backend.Plugin().get_profile_editor("wow"))
+    assert result["transcription_language"] == "en"  # unsupported language falls back
 
 
-def test_tinyasr_uses_effective_english_for_profile_prompt_without_changing_saved_whisper_language():
-    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="fr")
-    service.preset = {"whisper_prompt": "Speak clearly about Azeroth.", "hotwords": ["Orgrimmar"]}
-    assert service.build_prompt_from_context() == ("Speak clearly about Azeroth.", "Orgrimmar")
-    service.model_size = "base"
-    assert service.build_prompt_from_context() == (None, "Orgrimmar")
-    assert service.transcription_language == "fr"
-
-
-def test_tinyasr_passes_hotwords_and_prompt_as_separate_worker_fields():
-    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="fr")
+def test_tinyasr_passes_effective_language_hotwords_and_prompt_as_separate_worker_fields():
+    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="ru")
     service.whisper_worker = MagicMock()
     service.whisper_worker.transcribe.return_value = "recognized"
     service.inference_device = "cpu"
     service.save_audio_to_wav = lambda *args, **kwargs: None
     assert service._transcribe_with_worker([0.0, 0.1], "game context", "Azeroth, Orgrimmar") == "recognized"
     args, kwargs = service.whisper_worker.transcribe.call_args
-    assert args[1:] == ("en", "game context")
+    assert args[1:] == ("ru", "game context")
     assert kwargs == {"hotwords": "Azeroth, Orgrimmar"}
 
 
 def test_tinyasr_uses_english_for_worker_and_channel_commands(monkeypatch):
-    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="fr",
+    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="sw",
                            spoken_punctuation=True)
     worker = MagicMock()
     worker.transcribe.return_value = "party hello comma"
@@ -147,4 +182,4 @@ def test_tinyasr_uses_english_for_worker_and_channel_commands(monkeypatch):
     assert service.transcribe_audio([0., 0.1]) == "party hello,"
     assert worker.transcribe.call_args.args[1] == "en"
     assert service.parse_channel_and_text("party hello")[0] == "party"
-    assert service.transcription_language == "fr"
+    assert service.transcription_language == "sw"

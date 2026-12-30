@@ -47,6 +47,7 @@ from controller_debug_report import collect_runtime_metadata
 from controller_debug_session import ControllerDebugSession, ACTIVE
 from review_gesture import ReviewGesture
 from plugin_update import PluginUpdater, cleanup_stale
+from tinyasr_languages import effective_language
 
 # Decky plugins run outside the desktop user's login environment.  Configure
 # the PipeWire runtime before sounddevice is imported by wow_voice_chat.
@@ -1540,10 +1541,17 @@ class Plugin:
             config["translateToEnglish"] = False
             _write_button_config(config)
 
+            reloaded = False
             if Plugin.voice_service:
-                Plugin.voice_service.set_transcription_options(
+                reloaded = Plugin.voice_service.is_model_ready()
+                success = await asyncio.to_thread(
+                    Plugin.voice_service.set_transcription_options,
                     None if language == "auto" else language,
                 )
+                if not success:
+                    return {"success": False,
+                            "error": Plugin.voice_service.model_load_error
+                            or "Could not load the TinyASR model for this language."}
 
             logger.info(
                 "Transcription options updated: "
@@ -1553,6 +1561,7 @@ class Plugin:
                 "success": True,
                 "language": language,
                 "translateToEnglish": False,
+                "reloaded": reloaded,
             }
         except Exception as e:
             logger.error(f"Error setting transcription options: {traceback.format_exc()}")
@@ -1696,7 +1705,8 @@ class Plugin:
             builtin_profiles = json.load(source)
         return {"success": True, "can_delete": game not in builtin_profiles,
                 "transcription_language": ("auto" if config["modelSize"].startswith("parakeet-")
-                                           else "en" if config["modelSize"] == "tinyasr-en"
+                                           else effective_language(config["transcriptionLanguage"])
+                                           if config["modelSize"] == wow_voice_chat.TINYASR_MODEL["id"]
                                            else config["transcriptionLanguage"]),
                 "profile": {
             "hotwords": profile.get("hotwords", []),

@@ -62,8 +62,8 @@ def test_http_tinyasr_forwards_each_request_context_without_leakage(monkeypatch)
     class ContextEngine:
         def __init__(self):
             self.received = []
-        def transcribe(self, pcm, *, hotwords, prompt):
-            self.received.append((hotwords, prompt))
+        def transcribe(self, pcm, *, language="en", hotwords="", prompt=""):
+            self.received.append((language, hotwords, prompt))
             return "recognized"
 
     engine = ContextEngine()
@@ -71,8 +71,8 @@ def test_http_tinyasr_forwards_each_request_context_without_leakage(monkeypatch)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        for hotwords, prompt in (("Azeroth, Orgrimmar", "World of Warcraft"), ("", "")):
-            parts = [('hotwords', hotwords.encode()), ('prompt', prompt.encode()), ('file', wav_bytes())]
+        for language, hotwords, prompt in (("ru", "Azeroth, Orgrimmar", "World of Warcraft"), ("en", "", "")):
+            parts = [('language', language.encode()), ('hotwords', hotwords.encode()), ('prompt', prompt.encode()), ('file', wav_bytes())]
             body = b''.join(b'--abc\r\nContent-Disposition: form-data; name="' + name.encode() + b'"\r\n\r\n' + data + b'\r\n' for name, data in parts) + b'--abc--\r\n'
             connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
             connection.request("POST", "/inference", body, {"Content-Type": "multipart/form-data; boundary=abc"})
@@ -85,7 +85,7 @@ def test_http_tinyasr_forwards_each_request_context_without_leakage(monkeypatch)
         server.shutdown()
         server.server_close()
         thread.join(timeout=10)
-    assert engine.received == [("Azeroth, Orgrimmar", "World of Warcraft"), ("", "")]
+    assert engine.received == [("ru", "Azeroth, Orgrimmar", "World of Warcraft"), ("en", "", "")]
 
 
 def test_http_bad_audio():
