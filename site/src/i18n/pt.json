@@ -154,7 +154,7 @@
   "features.languages.body": "Dite em 99 idiomas, incluindo inglês, espanhol, francês, alemão e português. Seu idioma é detectado automaticamente.",
   "features.languages.list": "Ver todos os 99 idiomas",
   "features.languages.names": "africâner, albanês, amárico, árabe, armênio, assamês, azerbaijano, bengali, bashkir, basco, bielorrusso, bósnio, bretão, búlgaro, birmanês, catalão, chinês simplificado, croata, tcheco, dinamarquês, holandês, inglês, estoniano, feroês, filipino, finlandês, francês, galego, georgiano, alemão, grego, guzerate, crioulo haitiano, hauçá, havaiano, hebraico, híndi, húngaro, islandês, indonésio, italiano, japonês, javanês, canarês, cazaque, khmer, coreano, laosiano, latim, letão, lingala, lituano, luxemburguês, macedônio, malgaxe, malaio, malaiala, maltês, maori, marati, mongol, nepalês, norueguês, nynorsk norueguês, occitânico, pashto, persa, polonês, português, panjabi, romeno, russo, sânscrito, sérvio, xona, sindi, cingalês, eslovaco, esloveno, somali, espanhol, sundanês, suaíli, sueco, tadjique, tâmil, tártaro, télugo, tailandês, tibetano, turco, turcomeno, ucraniano, urdu, uzbeque, vietnamita, galês, iídiche, iorubá",
-  "features.languages.note": "A precisão varia conforme o idioma e o modelo.",
+  "features.languages.note": "A precisão varia conforme o idioma e o modelo. Escolha entre Whisper, Parakeet e TinyASR — todos funcionam localmente; o TinyASR acrescenta 73 idiomas com um modelo por grupo de idiomas.",
   "theme.label": "Aparência",
   "theme.auto": "Automática",
   "theme.light": "Clara",

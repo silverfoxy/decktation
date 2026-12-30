@@ -7,6 +7,20 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- TinyASR is available as a third local transcription backend beside Whisper and
+  Parakeet. Pick it under **Advanced settings → Model**, then choose a language;
+  its model (about 30–40 MB, shared across a language group) downloads once.
+  TinyASR runs on the CPU, covers 73 languages, and your profile's vocabulary and
+  prompt bias each recording.
+
+### Changed
+
+- Choosing a model type under **Advanced settings → Model** now selects that
+  type's default variant, so the choice takes effect immediately instead of
+  waiting for a separate variant tap.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added

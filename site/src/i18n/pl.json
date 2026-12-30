@@ -154,7 +154,7 @@
   "features.languages.body": "Dyktuj w 99 językach, w tym po angielsku, hiszpańsku, francusku, niemiecku i portugalsku. Język jest wykrywany automatycznie.",
   "features.languages.list": "Zobacz wszystkie 99 języków",
   "features.languages.names": "afrikaans, albański, amharski, arabski, ormiański, asamski, azerbejdżański, bengalski, baszkirski, baskijski, białoruski, bośniacki, bretoński, bułgarski, birmański, kataloński, chiński uproszczony, chorwacki, czeski, duński, niderlandzki, angielski, estoński, farerski, filipiński, fiński, francuski, galicyjski, gruziński, niemiecki, grecki, gudżarati, kreolski haitański, hausa, hawajski, hebrajski, hindi, węgierski, islandzki, indonezyjski, włoski, japoński, jawajski, kannada, kazachski, khmerski, koreański, laotański, łaciński, łotewski, lingala, litewski, luksemburski, macedoński, malgaski, malajski, malajalam, maltański, maoryjski, marathi, mongolski, nepalski, norweski, norweski (nynorsk), oksytański, paszto, perski, polski, portugalski, pendżabski, rumuński, rosyjski, sanskryt, serbski, shona, sindhi, syngaleski, słowacki, słoweński, somalijski, hiszpański, sundajski, suahili, szwedzki, tadżycki, tamilski, tatarski, telugu, tajski, tybetański, turecki, turkmeński, ukraiński, urdu, uzbecki, wietnamski, walijski, jidysz, joruba",
-  "features.languages.note": "Dokładność zależy od języka i modelu.",
+  "features.languages.note": "Dokładność zależy od języka i modelu. Wybierz Whisper, Parakeet lub TinyASR — wszystkie działają lokalnie; TinyASR dodaje 73 języki z modelem dla każdej grupy językowej.",
   "theme.label": "Wygląd",
   "theme.auto": "Automatyczny",
   "theme.light": "Jasny",

@@ -154,7 +154,7 @@
   "features.languages.body": "Diktiere in 99 Sprachen, darunter Deutsch, Englisch, Spanisch, Französisch und Portugiesisch. Deine Sprache wird automatisch erkannt.",
   "features.languages.list": "Alle 99 Sprachen anzeigen",
   "features.languages.names": "Afrikaans, Albanisch, Amharisch, Arabisch, Armenisch, Aserbaidschanisch, Assamesisch, Baschkirisch, Baskisch, Belarussisch, Bengalisch, Birmanisch, Bosnisch, Bretonisch, Bulgarisch, Chinesisch, Dänisch, Deutsch, Englisch, Estnisch, Färöisch, Filipino, Finnisch, Französisch, Galicisch, Georgisch, Griechisch, Gujarati, Haiti-Kreolisch, Haussa, Hawaiisch, Hebräisch, Hindi, Indonesisch, Isländisch, Italienisch, Japanisch, Javanisch, Jiddisch, Kannada, Kasachisch, Katalanisch, Khmer, Koreanisch, Kroatisch, Laotisch, Latein, Lettisch, Lingala, Litauisch, Luxemburgisch, Malagasy, Malaiisch, Malayalam, Maltesisch, Māori, Marathi, Mazedonisch, Mongolisch, Nepalesisch, Niederländisch, Norwegisch, Norwegisch (Nynorsk), Okzitanisch, Paschtu, Persisch, Polnisch, Portugiesisch, Punjabi, Rumänisch, Russisch, Sanskrit, Schwedisch, Serbisch, Shona, Sindhi, Singhalesisch, Slowakisch, Slowenisch, Somali, Spanisch, Suaheli, Sundanesisch, Tadschikisch, Tamil, Tatarisch, Telugu, Thailändisch, Tibetisch, Tschechisch, Türkisch, Turkmenisch, Ukrainisch, Ungarisch, Urdu, Usbekisch, Vietnamesisch, Walisisch, Yoruba",
-  "features.languages.note": "Die Genauigkeit hängt von der Sprache und dem Modell ab.",
+  "features.languages.note": "Die Genauigkeit variiert je nach Sprache und Modell. Wähle zwischen Whisper, Parakeet und TinyASR — alle laufen lokal; TinyASR ergänzt 73 Sprachen mit einem Modell pro Sprachgruppe.",
   "theme.label": "Darstellung",
   "theme.auto": "Automatisch",
   "theme.light": "Hell",
