@@ -1,10 +1,43 @@
+# Build TinyASR against Debian 12's GLIBC 2.36, not the SteamOS image's
+# newer GLIBC. Runtime dispatch still selects SIMD for the device CPU.
+FROM debian:12.11-slim@sha256:b1a741487078b369e78119849663d7f1a5341ef2768798f7b7406c4240f86aef AS tinyasr-builder
+ARG TINYASR_COMMIT=c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl xz-utils gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+# Cargo 1.83 in SteamOS cannot parse TinyASR's 2024-edition manifest. Use a
+# separately pinned toolchain in this disposable build stage only.
+RUN curl --fail --location --silent --show-error --retry 3 \
+        -o /tmp/tinyasr-rust.tar.xz \
+        https://static.rust-lang.org/dist/rust-1.99.1-x86_64-unknown-linux-gnu.tar.xz \
+    && printf '%s  %s\n' \
+        231fcae47ee950621374725b5fc3b5441d2fbda2955ac45dd7dc816d8876cfe7 \
+        /tmp/tinyasr-rust.tar.xz | sha256sum -c - \
+    && tar -xJf /tmp/tinyasr-rust.tar.xz -C /tmp \
+    && /tmp/rust-1.99.1-x86_64-unknown-linux-gnu/install.sh \
+        --prefix=/opt/tinyasr-rust --disable-ldconfig \
+    && rm -rf /tmp/tinyasr-rust.tar.xz /tmp/rust-1.99.1-x86_64-unknown-linux-gnu
+# Do not copy the GPL-3.0 browser Space implementation or its WASM build.
+RUN curl --fail --location --silent --show-error --retry 3 \
+        -o /tmp/tinyasr-src.tar.gz \
+        "https://codeload.github.com/dkaraush/tinyasr/tar.gz/${TINYASR_COMMIT}" \
+    && printf '%s  %s\n' \
+        2bdb29aa6d2325dd407f75cdbd75cc18dc78578d71001242727ae28ddb5334b8 \
+        /tmp/tinyasr-src.tar.gz | sha256sum -c - \
+    && mkdir -p /tinyasr-src \
+    && tar -xzf /tmp/tinyasr-src.tar.gz --strip-components=1 -C /tinyasr-src \
+    && cd /tinyasr-src \
+    && RUSTC=/opt/tinyasr-rust/bin/rustc /opt/tinyasr-rust/bin/cargo build --release --features c-api \
+    && cc -shared -Wl,--whole-archive target/release/libtinyasr.a \
+        -Wl,--no-whole-archive -ldl -lpthread -lm -o /tinyasr-lib.so \
+    && strip --strip-unneeded /tinyasr-lib.so
+
 # Match the SteamOS 3.7 image and GLIBC ceiling used by the pending compatibility PR #148.
 FROM ghcr.io/steamdeckhomebrew/holo-base:3.7.20@sha256:a0dd426efdb6add89648ce7c6fcd1a59ac0383da20146bff0f59ccaca3a902e2
 
 ARG YDOTOOL_COMMIT=57ba7d0af525e82da2de0e275d169477f293b197
 ARG WHISPER_CPP_COMMIT=f24588a272ae8e23280d9c220536437164e6ed28
 ARG TRANSCRIBE_CPP_COMMIT=4d7c1ccefd39e5a9ea36cca5f8fefc6dcc14b99b
-ARG TINYASR_COMMIT=c2e03f26442ab2e4b9e14c3919a85eede2f86d84
 ARG SDL_COMMIT=829a65d769d935c4852f8159e964312c0957260a
 
 # holo-base ships glslc, shaderc, binutils, and libusb. Some image versions
@@ -135,33 +168,9 @@ RUN git init /transcribe.cpp \
         -DCMAKE_BUILD_RPATH_USE_ORIGIN=ON \
     && cmake --build /transcribe.cpp/build --config Release -j2
 
-# SteamOS 3.7's Cargo 1.83 cannot parse TinyASR's 2024-edition manifest.
-# Keep the newer compiler isolated from the OS toolchain, with an official
-# archive pinned by SHA-256; it is used only to build this one native library.
-RUN curl --fail --location --silent --show-error --retry 3 \
-        -o /tmp/tinyasr-rust.tar.xz \
-        https://static.rust-lang.org/dist/rust-1.99.1-x86_64-unknown-linux-gnu.tar.xz \
-    && printf '%s  %s\n' \
-        231fcae47ee950621374725b5fc3b5441d2fbda2955ac45dd7dc816d8876cfe7 \
-        /tmp/tinyasr-rust.tar.xz | sha256sum -c - \
-    && tar -xJf /tmp/tinyasr-rust.tar.xz -C /tmp \
-    && /tmp/rust-1.99.1-x86_64-unknown-linux-gnu/install.sh \
-        --prefix=/opt/tinyasr-rust --disable-ldconfig \
-    && /opt/tinyasr-rust/bin/cargo --version \
-    && rm -rf /tmp/tinyasr-rust.tar.xz /tmp/rust-1.99.1-x86_64-unknown-linux-gnu
-
-# Experimental TinyASR: compile the Apache-2.0 native C API in the target
-# SteamOS-like image, then export its C symbols for the private Python worker.
-# Do not copy the GPL-3.0 browser Space implementation or its WASM build.
-RUN git init /tinyasr-src \
-    && git -C /tinyasr-src remote add origin https://github.com/dkaraush/tinyasr.git \
-    && git -C /tinyasr-src fetch --depth 1 origin "${TINYASR_COMMIT}" \
-    && git -C /tinyasr-src checkout --detach FETCH_HEAD \
-    && cd /tinyasr-src \
-    && RUSTC=/opt/tinyasr-rust/bin/rustc /opt/tinyasr-rust/bin/cargo build --release --features c-api \
-    && cc -shared -Wl,--whole-archive target/release/libtinyasr.a \
-        -Wl,--no-whole-archive -ldl -lpthread -lm -o /tinyasr-lib.so \
-    && strip --strip-unneeded /tinyasr-lib.so
+# Copy only the checked Apache-2.0 native library from the older-GLIBC
+# builder; neither the Rust toolchain nor the TinyASR source ships in the ZIP.
+COPY --from=tinyasr-builder /tinyasr-lib.so /tinyasr-lib.so
 COPY prepare_tinyasr_assets.py /tmp/decktation-prepare-tinyasr-assets.py
 RUN python3 /tmp/decktation-prepare-tinyasr-assets.py /tinyasr-assets
 
