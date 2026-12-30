@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
 ### Added
 
 - TinyASR is available as a third local transcription backend beside Whisper and
@@ -567,7 +569,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - Initial packaged release of Decktation for Decky Loader.
 
-[Unreleased]: https://github.com/silverfoxy/decktation/compare/v0.3.31...HEAD
+[Unreleased]: https://github.com/silverfoxy/decktation/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/silverfoxy/decktation/compare/v0.4.0...v0.5.0
 [0.3.31]: https://github.com/silverfoxy/decktation/compare/v0.3.30...v0.3.31
 [0.3.26]: https://github.com/silverfoxy/decktation/compare/v0.3.25...v0.3.26
 [0.3.25]: https://github.com/silverfoxy/decktation/compare/v0.3.24...v0.3.25
