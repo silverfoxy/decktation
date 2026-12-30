@@ -94,6 +94,27 @@ test('an in-flight model download stays visible and blocks test dictation', asyn
 });
 
 
+test('TinyASR is visible as an experimental model and keeps the saved Whisper language', async ({ page }) => {
+  await page.route('**/api/rpc', async route => {
+    const method = JSON.parse(route.request().postData() || '{}').method;
+    if (method === 'get_button_config') {
+      await route.fulfill({json: {success: true, config: {enabled: false, modelSize: 'tinyasr-en', transcriptionLanguage: 'fr'}}});
+    } else await route.continue();
+  });
+  await page.goto('/');
+  await page.evaluate(() => (window as any).fixture.control('model_download', {stage: 'idle', modelSize: 'tinyasr-en'}));
+  await expect(page.getByRole('button', {name: 'Language: English'})).toBeDisabled();
+  await expect(page.getByText('TinyASR supports English only. Your saved language is unchanged.')).toBeVisible();
+  await page.getByText('Advanced settings', {exact: true}).click();
+  await page.getByRole('button', {name: /Model: TinyASR/}).click();
+  await expect(page.getByRole('button', {name: /TinyASR · Experimental/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /English only/})).toContainText('✓');
+  await page.evaluate(() => (window as any).fixture.control('model_download', {stage: 'idle', modelSize: 'base'}));
+  await page.getByRole('button', {name: 'Back'}).click();
+  await page.getByRole('button', {name: 'Back'}).click();
+  await expect(page.getByRole('button', {name: 'Language: Français'})).toBeEnabled();
+});
+
 test('Parakeet shows automatic language detection instead of a saved Whisper language', async ({ page }) => {
   await page.route('**/api/rpc', async route => {
     const method = JSON.parse(route.request().postData() || '{}').method;

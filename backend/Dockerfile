@@ -1,14 +1,16 @@
-FROM ghcr.io/steamdeckhomebrew/holo-base:latest
+# Match the SteamOS 3.7 image and GLIBC ceiling used by the pending compatibility PR #148.
+FROM ghcr.io/steamdeckhomebrew/holo-base:3.7.20@sha256:a0dd426efdb6add89648ce7c6fcd1a59ac0383da20146bff0f59ccaca3a902e2
 
 ARG YDOTOOL_COMMIT=57ba7d0af525e82da2de0e275d169477f293b197
 ARG WHISPER_CPP_COMMIT=f24588a272ae8e23280d9c220536437164e6ed28
 ARG TRANSCRIBE_CPP_COMMIT=4d7c1ccefd39e5a9ea36cca5f8fefc6dcc14b99b
+ARG TINYASR_COMMIT=c2e03f26442ab2e4b9e14c3919a85eede2f86d84
 ARG SDL_COMMIT=829a65d769d935c4852f8159e964312c0957260a
 
 # holo-base ships glslc, shaderc, binutils, and libusb. Some image versions
 # also ship Vulkan headers as untracked files; install them only when absent.
 RUN pacman -Sydd --noconfirm --dbpath /var/lib/pacman \
-        alsa-lib cmake cppdap git libuv python-pip rhash spirv-headers vulkan-icd-loader xclip wayland \
+        alsa-lib cmake cppdap git libuv python-pip rhash rust spirv-headers vulkan-icd-loader xclip wayland \
     && command -v strip \
     && cmake --version \
     && glslc --version
@@ -132,5 +134,20 @@ RUN git init /transcribe.cpp \
         -DTRANSCRIBE_INSTALL=OFF \
         -DCMAKE_BUILD_RPATH_USE_ORIGIN=ON \
     && cmake --build /transcribe.cpp/build --config Release -j2
+
+# Experimental TinyASR: compile the Apache-2.0 native C API in the target
+# SteamOS-like image, then export its C symbols for the private Python worker.
+# Do not copy the GPL-3.0 browser Space implementation or its WASM build.
+RUN git init /tinyasr-src \
+    && git -C /tinyasr-src remote add origin https://github.com/dkaraush/tinyasr.git \
+    && git -C /tinyasr-src fetch --depth 1 origin "${TINYASR_COMMIT}" \
+    && git -C /tinyasr-src checkout --detach FETCH_HEAD \
+    && cd /tinyasr-src \
+    && cargo build --release --features c-api \
+    && cc -shared -Wl,--whole-archive target/release/libtinyasr.a \
+        -Wl,--no-whole-archive -ldl -lpthread -lm -o /tinyasr-lib.so \
+    && strip --strip-unneeded /tinyasr-lib.so
+COPY prepare_tinyasr_assets.py /tmp/decktation-prepare-tinyasr-assets.py
+RUN python3 /tmp/decktation-prepare-tinyasr-assets.py /tinyasr-assets
 
 ENTRYPOINT ["/backend/entrypoint.sh"]

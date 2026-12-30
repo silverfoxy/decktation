@@ -15,7 +15,7 @@ cp src/runtime_proxy.py src/runtime_worker.py src/resident_whisper.py src/audio_
     src/haptic_feedback.py src/recording_volume.py src/status_hook.py src/xtest_keyboard.py \
     src/deck_hid.py src/gamepad_evdev.py src/gamepad_sdl.py src/controller_output.py src/controller_sdl_diagnostics.py src/legion_go.py src/legion_go_s.py src/controller_profiles.py src/telemetry.py src/convert_wow_context.py \
     src/recording_overlay.py src/recording_overlay_manager.py src/overlay_render.py src/review_gesture.py \
-    src/parakeet_server.py out/
+    src/parakeet_server.py src/tinyasr_server.py out/
 
 # Omit installation-time tools, tests, and caches from the bundled Python
 # runtime. Inference itself is provided by whisper.cpp.
@@ -54,6 +54,10 @@ for soname in libggml.so.0 libggml-base.so.0 libggml-cpu.so.0; do
     cp -L "$(find /transcribe.cpp/build -name "$soname" | head -1)" "out/lib/$soname"
 done
 cp /transcribe.cpp/LICENSE out/licenses/transcribe.cpp-MIT.txt
+cp /tinyasr-lib.so out/lib/libtinyasr.so
+cp /tinyasr-assets/silero_vad.onnx /tinyasr-assets/tinypar.tpar out/lib/
+cp /tinyasr-src/LICENSE out/licenses/tinyasr-Apache-2.0.txt
+cp tinyasr-NOTICES.txt out/licenses/
 cp /usr/bin/xclip out/
 cp -L /portaudio-build/libportaudio.so out/lib/libportaudio.so.2
 cp /ydotool-src/LICENSE out/licenses/ydotool-AGPL-3.0.txt
@@ -88,6 +92,10 @@ import os
 os.environ['TRANSCRIBE_LIBRARY'] = '/backend/out/lib/libtranscribe.so'
 import transcribe_cpp
 assert transcribe_cpp.native_version() == '0.4.1', transcribe_cpp.native_version()
+import ctypes
+native = ctypes.CDLL('/backend/out/lib/libtinyasr.so')
+native.tinyasr_version.restype = ctypes.c_uint32
+assert native.tinyasr_version() == 10, native.tinyasr_version()
 assert sys.version_info[:2] == (3, 11)
 print('Private runtime imports OK')
 CHECK

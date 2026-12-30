@@ -42,7 +42,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y libwayland-dev libwayland-bin
       - run: pip install pytest sentry-sdk==2.66.0 certifi==2026.1.4
       - run: pytest tests/ --ignore=tests/test_gamepad_sdl.py -v
-      - run: python -m py_compile main.py backend/src/decktation_backend.py backend/src/plugin_update.py backend/src/wow_voice_chat.py backend/src/parakeet_server.py backend/src/controller_listener.py backend/src/deck_hid.py backend/src/gamepad_evdev.py backend/src/telemetry.py backend/src/haptic_feedback.py
+      - run: python -m py_compile main.py backend/src/decktation_backend.py backend/src/plugin_update.py backend/src/wow_voice_chat.py backend/src/parakeet_server.py backend/src/tinyasr_server.py backend/prepare_tinyasr_assets.py backend/src/controller_listener.py backend/src/deck_hid.py backend/src/gamepad_evdev.py backend/src/telemetry.py backend/src/haptic_feedback.py
 
   sdl-test:
     name: SDL virtual controller tests
@@ -81,6 +81,7 @@ jobs:
       - run: node --test cloudflare/tests/*.test.js
       - run: npm install --ignore-scripts
       - run: npm run test:update
+      - run: node --test tests/frontend-tinyasr.test.cjs
 
   build:
     runs-on: ubuntu-latest
@@ -126,6 +127,7 @@ jobs:
       - name: Validate artifact
         run: |
           unzip -t build-output/decktation.zip
+          python3 scripts/check-glibc-compat.py build-output/decktation.zip --max-glibc 2.38
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/ydotoold'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/gamescope-inject'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/licenses/gamescope-input-method-MIT.xml'
@@ -137,6 +139,12 @@ jobs:
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/lib/libggml-cpu.so.0'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/python/transcribe_cpp/__init__.py'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/licenses/transcribe.cpp-MIT.txt'
+          unzip -l build-output/decktation.zip | grep -q 'decktation/bin/tinyasr_server.py'
+          unzip -l build-output/decktation.zip | grep -q 'decktation/bin/lib/libtinyasr.so'
+          unzip -l build-output/decktation.zip | grep -q 'decktation/bin/lib/silero_vad.onnx'
+          unzip -l build-output/decktation.zip | grep -q 'decktation/bin/lib/tinypar.tpar'
+          unzip -l build-output/decktation.zip | grep -q 'decktation/bin/licenses/tinyasr-Apache-2.0.txt'
+          unzip -l build-output/decktation.zip | grep -q 'decktation/bin/licenses/tinyasr-NOTICES.txt'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/xclip'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/clipboard_injection.py'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/xtest_keyboard.py'

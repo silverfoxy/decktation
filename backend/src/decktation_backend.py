@@ -206,7 +206,7 @@ DEFAULT_BUTTON_CONFIG = {
     "spokenPunctuation": False,
 }
 
-SUPPORTED_WHISPER_MODEL_SIZES = {"base", "small", "medium", "parakeet-v3", "parakeet-ultra"}
+SUPPORTED_WHISPER_MODEL_SIZES = {"base", "small", "medium", "parakeet-v3", "parakeet-ultra", "tinyasr-en"}
 SUPPORTED_RECORDING_INDICATORS = {"overlay", "none"}
 
 SUPPORTED_WHISPER_LANGUAGES = {
@@ -1696,6 +1696,7 @@ class Plugin:
             builtin_profiles = json.load(source)
         return {"success": True, "can_delete": game not in builtin_profiles,
                 "transcription_language": ("auto" if config["modelSize"].startswith("parakeet-")
+                                           else "en" if config["modelSize"] == "tinyasr-en"
                                            else config["transcriptionLanguage"]),
                 "profile": {
             "hotwords": profile.get("hotwords", []),

@@ -1,0 +1,12 @@
+TinyASR experimental backend
+
+Native source: https://github.com/dkaraush/tinyasr
+Revision: c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+License: Apache-2.0 (see tinyasr-Apache-2.0.txt)
+
+Runtime language pack (downloaded only when selected), VAD and paragraph assets:
+https://huggingface.co/TelegramMessenger/TinyASR
+Pinned model revision: 7a22af6ecb5b28aab96afb92be6b528b079a4d7d
+Model repository license metadata: Apache-2.0.
+
+This package does not incorporate the GPL-3.0 mrfakename/tinyasr browser Space code or its WebAssembly builds.

@@ -30,6 +30,12 @@ def parakeet_command(interpreter, script, model, port):
             '--model', str(model), '--host', '127.0.0.1', '--port', str(port)]
 
 
+def tinyasr_command(interpreter, script, model, native_lib, vad, para, port):
+    return ['/usr/bin/python3', str(Path(__file__).resolve()), str(interpreter), str(script),
+            '--model', str(model), '--lib', str(native_lib), '--vad', str(vad),
+            '--para', str(para), '--host', '127.0.0.1', '--port', str(port)]
+
+
 class ResidentWhisper:
     def __init__(self, binary, model, environment, use_gpu=True, timeout=60, command=None):
         self.process = None

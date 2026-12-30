@@ -296,5 +296,9 @@
   "Ctrl+Enter": "Ctrl+Enter",
   "Shift+Enter": "Shift+Enter",
   "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
-  "None (chat already open)": "None (chat already open)"
+  "None (chat already open)": "None (chat already open)",
+  "TinyASR · Experimental": "TinyASR · Experimental",
+  "English only": "English only",
+  "TinyASR runs locally on the CPU. Experimental; English only.": "TinyASR runs locally on the CPU. Experimental; English only.",
+  "TinyASR supports English only. Your saved language is unchanged.": "TinyASR supports English only. Your saved language is unchanged."
 }

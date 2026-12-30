@@ -296,5 +296,9 @@
   "Ctrl+Enter": "Ctrl+Enter",
   "Shift+Enter": "Shift+Enter",
   "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
-  "None (chat already open)": "无（聊天已打开）"
+  "None (chat already open)": "无（聊天已打开）",
+  "TinyASR · Experimental": "TinyASR · 实验性",
+  "English only": "仅英语",
+  "TinyASR runs locally on the CPU. Experimental; English only.": "TinyASR 在本地 CPU 上运行。实验性功能；仅支持英语。",
+  "TinyASR supports English only. Your saved language is unchanged.": "TinyASR 仅支持英语。已保存的语言设置不会更改。"
 }

@@ -296,5 +296,9 @@
   "Ctrl+Enter": "Ctrl+Enter",
   "Shift+Enter": "Shift+Enter",
   "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
-  "None (chat already open)": "없음 (채팅이 이미 열림)"
+  "None (chat already open)": "없음 (채팅이 이미 열림)",
+  "TinyASR · Experimental": "TinyASR · 실험적",
+  "English only": "영어 전용",
+  "TinyASR runs locally on the CPU. Experimental; English only.": "TinyASR은 로컬 CPU에서 실행됩니다. 실험적 기능이며 영어만 지원합니다.",
+  "TinyASR supports English only. Your saved language is unchanged.": "TinyASR은 영어만 지원합니다. 저장된 언어 설정은 변경되지 않습니다."
 }

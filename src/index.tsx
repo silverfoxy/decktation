@@ -325,7 +325,7 @@ const WHISPER_LANGUAGE_OPTIONS: DropdownOption[] = [
 	{ data: "zh", label: "Chinese" },
 ];
 
-type ModelType = { data: "whisper" | "parakeet"; label: string; variants: DropdownOption[] };
+type ModelType = { data: "whisper" | "parakeet" | "tinyasr"; label: string; variants: DropdownOption[] };
 const MODEL_TYPES: ModelType[] = [
 	{ data: "whisper", label: "Whisper", variants: [
 		{ data: "base", label: "Base · Fast" },
@@ -336,8 +336,9 @@ const MODEL_TYPES: ModelType[] = [
 		{ data: "parakeet-v3", label: "V3" },
 		{ data: "parakeet-ultra", label: "Ultra · More accurate" },
 	] },
+	{ data: "tinyasr", label: "TinyASR · Experimental", variants: [{ data: "tinyasr-en", label: "English only" }] },
 ];
-const modelTypeOf = (modelId: string): ModelType["data"] => modelId.startsWith("parakeet") ? "parakeet" : "whisper";
+const modelTypeOf = (modelId: string): ModelType["data"] => modelId === "tinyasr-en" ? "tinyasr" : modelId.startsWith("parakeet") ? "parakeet" : "whisper";
 const modelLabel = (modelId: string, translate: (key: string) => string) => {
 	const type = MODEL_TYPES.find(item => item.data === modelTypeOf(modelId));
 	const variant = type?.variants.find(item => item.data === modelId);
@@ -484,7 +485,8 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 	useEffect(() => { setModelTypeView(modelTypeOf(modelSize)); }, [modelSize]);
 	const [transcriptionLanguage, setTranscriptionLanguage] = useState<string>("auto");
 	const parakeetSelected = modelTypeOf(modelSize) === "parakeet";
-	const effectiveTranscriptionLanguage = parakeetSelected ? "auto" : transcriptionLanguage;
+	const tinyasrSelected = modelTypeOf(modelSize) === "tinyasr";
+	const effectiveTranscriptionLanguage = tinyasrSelected ? "en" : parakeetSelected ? "auto" : transcriptionLanguage;
 	const [spokenPunctuation, setSpokenPunctuation] = useState<boolean>(false);
 	const [lastTranscription, setLastTranscription] = useState<string>("");
 	const [lastTranscriptionTime, setLastTranscriptionTime] = useState<string>("");
@@ -800,7 +802,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 	};
 	const goBack = () => setPage(page === "microphone-help" ? "diagnostics" : page === "updates" || page === "diagnostics" || page === "help" || page === "model" ? "advanced" : "main");
 	const chooseLanguage = async (language: string) => {
-		if (parakeetSelected) return;
+		if (parakeetSelected || tinyasrSelected) return;
 		const result = await setTranscriptionOptionsRpc(language);
 		if (result.success) {
 			setTranscriptionLanguage(language);
@@ -1030,8 +1032,8 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 						</ButtonItem></PanelSectionRow>}
 						<PanelSectionRow><div style={{ position: 'relative', width: '100%' }}>
 							<span ref={languageMenuAnchorRef} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: '1px', height: '1px', pointerEvents: 'none' }} />
-							<ButtonItem layout="below" disabled={parakeetSelected} onClick={(event) => {
-								if (parakeetSelected) return;
+							<ButtonItem layout="below" disabled={parakeetSelected || tinyasrSelected} onClick={(event) => {
+								if (parakeetSelected || tinyasrSelected) return;
 							showContextMenu(
 								<Menu label={t("Language")}>
 									<MenuItem selected={effectiveTranscriptionLanguage === "auto"} onSelected={() => { void chooseLanguage("auto"); }}>{t("Auto Detect")}</MenuItem>
@@ -1048,6 +1050,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 							);
 							}}>{t("Language")}: {languageName(effectiveTranscriptionLanguage, String(WHISPER_LANGUAGE_OPTIONS.find(option => option.data === effectiveTranscriptionLanguage)?.label || effectiveTranscriptionLanguage))}</ButtonItem>
 							{parakeetSelected && <div style={{ fontSize: "12px" }}>{t("Parakeet automatically detects the spoken language.")}</div>}
+							{tinyasrSelected && <div style={{ fontSize: "12px" }}>{t("TinyASR supports English only. Your saved language is unchanged.")}</div>}
 						</div></PanelSectionRow>
 						<PanelSectionRow><div>{t("Binding")}: <strong>{buttons.join(' + ')}</strong></div></PanelSectionRow>
 						<PanelSectionRow><ButtonItem layout="below" disabled={!enabled || isToggling || !controllerReady || recording || !!pendingDraft || testPhase !== "idle"} onClick={beginCapture}>{t("Change binding")}</ButtonItem></PanelSectionRow>
@@ -1101,12 +1104,13 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 							<PanelSectionRow><div>
 								{modelTypeOf(modelSize) === "parakeet"
 									? t("Parakeet runs on the CPU via transcribe.cpp.")
+					: tinyasrSelected ? t("TinyASR runs locally on the CPU. Experimental; English only.")
 									: inferenceDevice === "gpu"
 									? t("whisper.cpp runs on the GPU via Vulkan.")
 									: t("whisper.cpp runs on the CPU.")}
 							</div></PanelSectionRow>
 						)}
-						<PanelSectionRow><div style={{ fontSize: '12px' }}>{modelTypeOf(modelSize) === "parakeet" ? t("Parakeet automatically detects the spoken language.") : t("Base is fastest. Small balances speed and accuracy. Medium is more accurate but slower and may download on first use.")}</div></PanelSectionRow>
+						<PanelSectionRow><div style={{ fontSize: '12px' }}>{tinyasrSelected ? t("TinyASR runs locally on the CPU. Experimental; English only.") : parakeetSelected ? t("Parakeet automatically detects the spoken language.") : t("Base is fastest. Small balances speed and accuracy. Medium is more accurate but slower and may download on first use.")}</div></PanelSectionRow>
 					</PanelSection>
 					<PanelSection title={t("Sending")}>
 						<PanelSectionRow><DropdownItem label={t("Transcription sending")} menuLabel={t("Transcription sending")} rgOptions={[{data:"immediate",label:t("Send immediately")},{data:"review",label:t("Review before sending")},{data:"countdown",label:t("Send after countdown")}]} selectedOption={sendingMode} onChange={async (option) => {
