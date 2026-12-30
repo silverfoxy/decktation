@@ -154,7 +154,7 @@
   "features.languages.body": "Dictate in 99 languages, including English, Spanish, French, German and Portuguese. Detects your language automatically.",
   "features.languages.list": "See all 99 languages",
   "features.languages.names": "Afrikaans, Albanian, Amharic, Arabic, Armenian, Assamese, Azerbaijani, Bangla, Bashkir, Basque, Belarusian, Bosnian, Breton, Bulgarian, Burmese, Catalan, Chinese, Croatian, Czech, Danish, Dutch, English, Estonian, Faroese, Filipino, Finnish, French, Galician, Georgian, German, Greek, Gujarati, Haitian Creole, Hausa, Hawaiian, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Italian, Japanese, Javanese, Kannada, Kazakh, Khmer, Korean, Lao, Latin, Latvian, Lingala, Lithuanian, Luxembourgish, Macedonian, Malagasy, Malay, Malayalam, Maltese, Māori, Marathi, Mongolian, Nepali, Norwegian, Norwegian Nynorsk, Occitan, Pashto, Persian, Polish, Portuguese, Punjabi, Romanian, Russian, Sanskrit, Serbian, Shona, Sindhi, Sinhala, Slovak, Slovenian, Somali, Spanish, Sundanese, Swahili, Swedish, Tajik, Tamil, Tatar, Telugu, Thai, Tibetan, Turkish, Turkmen, Ukrainian, Urdu, Uzbek, Vietnamese, Welsh, Yiddish, Yoruba",
-  "features.languages.note": "Accuracy varies by language and model.",
+  "features.languages.note": "Accuracy varies by language and model. Choose between Whisper, Parakeet and TinyASR — all run locally; TinyASR adds 73 languages with a model per language group.",
   "theme.label": "Appearance",
   "theme.auto": "Automatic",
   "theme.light": "Light",

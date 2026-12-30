@@ -154,7 +154,7 @@
   "features.languages.body": "Dicta en 99 idiomas, incluidos español, inglés, francés, alemán y portugués. Detecta el idioma automáticamente.",
   "features.languages.list": "Ver los 99 idiomas",
   "features.languages.names": "afrikáans, albanés, alemán, amárico, árabe, armenio, asamés, azerbaiyano, baskir, bengalí, bielorruso, birmano, bosnio, bretón, búlgaro, canarés, catalán, checo, chino, cingalés, coreano, criollo haitiano, croata, danés, eslovaco, esloveno, español, estonio, euskera, feroés, filipino, finés, francés, galés, gallego, georgiano, griego, guyaratí, hausa, hawaiano, hebreo, hindi, húngaro, indonesio, inglés, islandés, italiano, japonés, javanés, jemer, kazajo, lao, latín, letón, lingala, lituano, luxemburgués, macedonio, malayálam, malayo, malgache, maltés, maorí, maratí, mongol, neerlandés, nepalí, noruego, noruego nynorsk, occitano, pastún, persa, polaco, portugués, punyabí, rumano, ruso, sánscrito, serbio, shona, sindi, somalí, suajili, sueco, sundanés, tailandés, tamil, tártaro, tayiko, telugu, tibetano, turco, turcomano, ucraniano, urdu, uzbeko, vietnamita, yidis, yoruba",
-  "features.languages.note": "La precisión varía según el idioma y el modelo.",
+  "features.languages.note": "La precisión varía según el idioma y el modelo. Elige entre Whisper, Parakeet y TinyASR: todos se ejecutan localmente; TinyASR añade 73 idiomas con un modelo por grupo de idiomas.",
   "theme.label": "Apariencia",
   "theme.auto": "Automático",
   "theme.light": "Claro",

@@ -154,7 +154,7 @@
   "features.languages.body": "Dicte dans 99 langues, dont le français, l’anglais, l’espagnol, l’allemand et le portugais. Ta langue est détectée automatiquement.",
   "features.languages.list": "Voir les 99 langues",
   "features.languages.names": "afrikaans, albanais, allemand, amharique, anglais, arabe, arménien, assamais, azerbaïdjanais, bachkir, basque, bengali, biélorusse, birman, bosniaque, breton, bulgare, catalan, chinois, cingalais, coréen, créole haïtien, croate, danois, espagnol, estonien, féroïen, filipino, finnois, français, galicien, gallois, géorgien, goudjarati, grec, haoussa, hawaïen, hébreu, hindi, hongrois, indonésien, islandais, italien, japonais, javanais, kannada, kazakh, khmer, lao, latin, letton, lingala, lituanien, luxembourgeois, macédonien, malais, malayalam, malgache, maltais, maori, marathi, mongol, néerlandais, népalais, norvégien, norvégien nynorsk, occitan, ourdou, ouzbek, pachto, pendjabi, persan, polonais, portugais, roumain, russe, sanskrit, serbe, shona, sindhi, slovaque, slovène, somali, soundanais, suédois, swahili, tadjik, tamoul, tatar, tchèque, télougou, thaï, tibétain, turc, turkmène, ukrainien, vietnamien, yiddish, yoruba",
-  "features.languages.note": "La précision varie selon la langue et le modèle.",
+  "features.languages.note": "La précision varie selon la langue et le modèle. Choisissez entre Whisper, Parakeet et TinyASR — tous fonctionnent localement ; TinyASR ajoute 73 langues avec un modèle par groupe de langues.",
   "theme.label": "Apparence",
   "theme.auto": "Automatique",
   "theme.light": "Clair",
