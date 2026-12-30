@@ -116,18 +116,24 @@ test('TinyASR is visible as an experimental multilingual model and offers its la
 });
 
 test('choosing a model type applies its default variant', async ({ page }) => {
+  const requested: unknown[] = [];
   await page.route('**/api/rpc', async route => {
     const body = JSON.parse(route.request().postData() || '{}');
     if (body.method === 'set_model_size') {
-      await route.fulfill({json: {success: true, modelSize: body.args[0]}});
+      if (Array.isArray(body.args)) requested.push(...body.args);
+      await route.fulfill({json: {success: true, modelSize: 'parakeet-v3'}});
     } else await route.continue();
   });
   await page.goto('/');
+  await page.evaluate(() => (window as any).fixture.control('model_download', {stage: 'idle', modelSize: 'base'}));
   await page.getByText('Advanced settings', {exact: true}).click();
   await page.getByRole('button', {name: /Model: /}).click();
   await page.getByRole('button', {name: 'Parakeet', exact: true}).click();
-  // The type is now the active model and its default variant is marked, without
-  // a second variant tap.
+  // Tapping the type must request the type's default variant...
+  await expect.poll(() => requested, {timeout: 10000}).toEqual(['parakeet-v3']);
+  // ...and once the backend reports it active, the type and its default are
+  // selected without a second variant tap.
+  await page.evaluate(() => (window as any).fixture.control('model_download', {stage: 'idle', modelSize: 'parakeet-v3'}));
   await expect(page.getByRole('button', {name: /Parakeet/})).toContainText('✓');
   await expect(page.getByRole('button', {name: /V3/})).toContainText('✓');
   await expect(page.getByRole('button', {name: /Ultra · More accurate/})).toBeVisible();
