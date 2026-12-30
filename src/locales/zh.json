@@ -297,7 +297,7 @@
   "Shift+Enter": "Shift+Enter",
   "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
   "None (chat already open)": "无（聊天已打开）",
-  "TinyASR · Experimental": "TinyASR · Experimental",
+  "TinyASR · Experimental": "TinyASR · 实验性",
   "Multilingual": "多语言",
   "TinyASR languages": "TinyASR 语言",
   "TinyASR runs locally on the CPU. Experimental; multilingual.": "TinyASR 在本地 CPU 上运行。实验性功能；支持多语言。",

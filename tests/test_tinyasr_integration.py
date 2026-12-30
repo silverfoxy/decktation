@@ -183,3 +183,52 @@ def test_tinyasr_uses_english_for_worker_and_channel_commands(monkeypatch):
     assert worker.transcribe.call_args.args[1] == "en"
     assert service.parse_channel_and_text("party hello")[0] == "party"
     assert service.transcription_language == "sw"
+
+
+def _fake_voice_service(**kwargs):
+    class Service:
+        model_size = "tinyasr-en"
+        is_recording = False
+        is_transcribing = False
+        model_load_error = None
+        def is_model_ready(self):
+            return True
+        def set_transcription_options(self, language):
+            raise AssertionError("must not run while dictating")
+    for key, value in kwargs.items():
+        setattr(Service, key, value)
+    return Service()
+
+
+def test_tinyasr_language_change_is_blocked_while_dictating(monkeypatch, tmp_path):
+    import asyncio
+    monkeypatch.setattr(backend, "BUTTON_CONFIG_FILE", str(tmp_path / "button_config.json"))
+    backend._write_button_config({"modelSize": "tinyasr-en", "transcriptionLanguage": "en"})
+    monkeypatch.setattr(backend.Plugin, "voice_service", _fake_voice_service(is_transcribing=True), raising=False)
+    result = asyncio.run(backend.Plugin().set_transcription_options("fr"))
+    assert result["success"] is False
+    assert "Finish the current dictation" in result["error"]
+    assert backend._read_button_config()["transcriptionLanguage"] == "en"
+
+
+def test_whisper_language_change_is_not_blocked_while_dictating(monkeypatch, tmp_path):
+    import asyncio
+    monkeypatch.setattr(backend, "BUTTON_CONFIG_FILE", str(tmp_path / "button_config.json"))
+    backend._write_button_config({"modelSize": "base", "transcriptionLanguage": "auto"})
+    service = _fake_voice_service(model_size="base", is_transcribing=True)
+    service.set_transcription_options = lambda language: True
+    monkeypatch.setattr(backend.Plugin, "voice_service", service, raising=False)
+    result = asyncio.run(backend.Plugin().set_transcription_options("fr"))
+    assert result["success"] is True
+
+
+def test_tinyasr_language_failure_restores_previous_language(monkeypatch, tmp_path):
+    import asyncio
+    monkeypatch.setattr(backend, "BUTTON_CONFIG_FILE", str(tmp_path / "button_config.json"))
+    backend._write_button_config({"modelSize": "tinyasr-en", "transcriptionLanguage": "en"})
+    service = _fake_voice_service(model_load_error="TinyASR archive checksum mismatch")
+    service.set_transcription_options = lambda language: False
+    monkeypatch.setattr(backend.Plugin, "voice_service", service, raising=False)
+    result = asyncio.run(backend.Plugin().set_transcription_options("fr"))
+    assert result["success"] is False
+    assert backend._read_button_config()["transcriptionLanguage"] == "en"

@@ -1533,10 +1533,19 @@ class Plugin:
             return {"success": False, "error": str(e)}
 
     async def set_transcription_options(self, language: str = "auto", translateToEnglish: bool = False):
-        """Set whisper.cpp language selection."""
+        """Set the transcription language; TinyASR reloads its per-language pack."""
+        with Plugin.controller_lock:
+            service = Plugin.voice_service
+            # Only TinyASR restarts its worker on a language change (Whisper and
+            # Parakeet take the language per request), so only guard that case.
+            if (service and getattr(service, "model_size", None) == "tinyasr-en"
+                    and (getattr(service, "is_recording", False) is True
+                         or getattr(service, "is_transcribing", False) is True)):
+                return {"success": False, "error": "Finish the current dictation before changing the language."}
         try:
             language = _normalize_transcription_language(language)
             config = _read_button_config()
+            previous_language = config.get("transcriptionLanguage", "auto")
             config["transcriptionLanguage"] = language
             config["translateToEnglish"] = False
             _write_button_config(config)
@@ -1549,6 +1558,10 @@ class Plugin:
                     None if language == "auto" else language,
                 )
                 if not success:
+                    # Do not leave a language persisted that failed to load, or a
+                    # restart would retry it and break dictation again.
+                    config["transcriptionLanguage"] = previous_language
+                    _write_button_config(config)
                     return {"success": False,
                             "error": Plugin.voice_service.model_load_error
                             or "Could not load the TinyASR model for this language."}

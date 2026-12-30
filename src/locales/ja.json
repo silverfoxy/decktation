@@ -297,7 +297,7 @@
   "Shift+Enter": "Shift+Enter",
   "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
   "None (chat already open)": "なし（チャットは開いています）",
-  "TinyASR · Experimental": "TinyASR · Experimental",
+  "TinyASR · Experimental": "TinyASR · 実験的",
   "Multilingual": "多言語",
   "TinyASR languages": "TinyASR の言語",
   "TinyASR runs locally on the CPU. Experimental; multilingual.": "TinyASR はローカルの CPU で動作します。実験的機能で、多言語に対応します。",

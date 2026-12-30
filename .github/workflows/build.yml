@@ -42,7 +42,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y libwayland-dev libwayland-bin
       - run: pip install pytest sentry-sdk==2.66.0 certifi==2026.1.4
       - run: pytest tests/ --ignore=tests/test_gamepad_sdl.py -v
-      - run: python -m py_compile main.py backend/src/decktation_backend.py backend/src/plugin_update.py backend/src/wow_voice_chat.py backend/src/parakeet_server.py backend/src/tinyasr_server.py backend/prepare_tinyasr_assets.py backend/src/controller_listener.py backend/src/deck_hid.py backend/src/gamepad_evdev.py backend/src/telemetry.py backend/src/haptic_feedback.py
+      - run: python -m py_compile main.py backend/src/decktation_backend.py backend/src/plugin_update.py backend/src/wow_voice_chat.py backend/src/parakeet_server.py backend/src/tinyasr_server.py backend/src/tinyasr_languages.py backend/prepare_tinyasr_assets.py backend/src/controller_listener.py backend/src/deck_hid.py backend/src/gamepad_evdev.py backend/src/telemetry.py backend/src/haptic_feedback.py
 
   sdl-test:
     name: SDL virtual controller tests
@@ -140,6 +140,7 @@ jobs:
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/python/transcribe_cpp/__init__.py'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/licenses/transcribe.cpp-MIT.txt'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/tinyasr_server.py'
+          unzip -l build-output/decktation.zip | grep -q 'decktation/bin/tinyasr_languages.py'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/lib/libtinyasr.so'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/lib/silero_vad.onnx'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/lib/tinypar.tpar'
