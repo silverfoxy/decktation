@@ -297,9 +297,9 @@
   "Shift+Enter": "Shift+Enter",
   "Ctrl+Shift+Enter": "Ctrl+Shift+Enter",
   "None (chat already open)": "无（聊天已打开）",
-  "TinyASR · Experimental": "TinyASR · 实验性",
+  "TinyASR": "TinyASR",
   "Multilingual": "多语言",
   "TinyASR languages": "TinyASR 语言",
-  "TinyASR runs locally on the CPU. Experimental; multilingual.": "TinyASR 在本地 CPU 上运行。实验性功能；支持多语言。",
+  "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR 在本地 CPU 上运行，并下载所选语言的模型。",
   "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR 会下载所选语言的模型。没有语言包的语言使用英语。"
 }

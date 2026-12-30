@@ -297,9 +297,9 @@
   "Shift+Enter": "Mayús+Intro",
   "Ctrl+Shift+Enter": "Ctrl+Mayús+Intro",
   "None (chat already open)": "Ninguno (chat ya abierto)",
-  "TinyASR · Experimental": "TinyASR · Experimental",
+  "TinyASR": "TinyASR",
   "Multilingual": "Multilingüe",
   "TinyASR languages": "Idiomas de TinyASR",
-  "TinyASR runs locally on the CPU. Experimental; multilingual.": "TinyASR se ejecuta localmente en la CPU. Experimental; multilingüe.",
+  "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR se ejecuta localmente en la CPU y descarga un modelo para el idioma seleccionado.",
   "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR descarga el modelo del idioma seleccionado. Los idiomas sin paquete usan inglés."
 }

@@ -336,7 +336,7 @@ const MODEL_TYPES: ModelType[] = [
 		{ data: "parakeet-v3", label: "V3" },
 		{ data: "parakeet-ultra", label: "Ultra · More accurate" },
 	] },
-	{ data: "tinyasr", label: "TinyASR · Experimental", variants: [{ data: "tinyasr-en", label: "Multilingual" }] },
+	{ data: "tinyasr", label: "TinyASR", variants: [{ data: "tinyasr-en", label: "Multilingual" }] },
 ];
 const modelTypeOf = (modelId: string): ModelType["data"] => modelId === "tinyasr-en" ? "tinyasr" : modelId.startsWith("parakeet") ? "parakeet" : "whisper";
 const modelLabel = (modelId: string, translate: (key: string) => string) => {
@@ -1135,13 +1135,13 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 							<PanelSectionRow><div>
 								{modelTypeOf(modelSize) === "parakeet"
 									? t("Parakeet runs on the CPU via transcribe.cpp.")
-					: tinyasrSelected ? t("TinyASR runs locally on the CPU. Experimental; multilingual.")
+					: tinyasrSelected ? t("TinyASR runs locally on the CPU and downloads a model for the selected language.")
 									: inferenceDevice === "gpu"
 									? t("whisper.cpp runs on the GPU via Vulkan.")
 									: t("whisper.cpp runs on the CPU.")}
 							</div></PanelSectionRow>
 						)}
-						<PanelSectionRow><div style={{ fontSize: '12px' }}>{tinyasrSelected ? t("TinyASR runs locally on the CPU. Experimental; multilingual.") : parakeetSelected ? t("Parakeet automatically detects the spoken language.") : t("Base is fastest. Small balances speed and accuracy. Medium is more accurate but slower and may download on first use.")}</div></PanelSectionRow>
+						<PanelSectionRow><div style={{ fontSize: '12px' }}>{tinyasrSelected ? t("TinyASR runs locally on the CPU and downloads a model for the selected language.") : parakeetSelected ? t("Parakeet automatically detects the spoken language.") : t("Base is fastest. Small balances speed and accuracy. Medium is more accurate but slower and may download on first use.")}</div></PanelSectionRow>
 					</PanelSection>
 					<PanelSection title={t("Sending")}>
 						<PanelSectionRow><DropdownItem label={t("Transcription sending")} menuLabel={t("Transcription sending")} rgOptions={[{data:"immediate",label:t("Send immediately")},{data:"review",label:t("Review before sending")},{data:"countdown",label:t("Send after countdown")}]} selectedOption={sendingMode} onChange={async (option) => {

@@ -94,7 +94,7 @@ test('an in-flight model download stays visible and blocks test dictation', asyn
 });
 
 
-test('TinyASR is visible as an experimental multilingual model and offers its language packs', async ({ page }) => {
+test('TinyASR is visible as a multilingual model and offers its language packs', async ({ page }) => {
   await page.route('**/api/rpc', async route => {
     const method = JSON.parse(route.request().postData() || '{}').method;
     if (method === 'get_button_config') {
@@ -107,7 +107,7 @@ test('TinyASR is visible as an experimental multilingual model and offers its la
   await expect(page.getByText('TinyASR downloads the model for the selected language. Languages without a pack use English.')).toBeVisible();
   await page.getByText('Advanced settings', {exact: true}).click();
   await page.getByRole('button', {name: /Model: TinyASR/}).click();
-  await expect(page.getByRole('button', {name: /TinyASR · Experimental/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /TinyASR/})).toContainText('✓');
   await expect(page.getByRole('button', {name: /Multilingual/})).toContainText('✓');
   await page.evaluate(() => (window as any).fixture.control('model_download', {stage: 'idle', modelSize: 'base'}));
   await page.getByRole('button', {name: 'Back'}).click();
