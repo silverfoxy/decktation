@@ -301,5 +301,5 @@
   "Multilingual": "多语言",
   "TinyASR languages": "TinyASR 语言",
   "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR 在本地 CPU 上运行，并下载所选语言的模型。",
-  "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR 会下载所选语言的模型。没有语言包的语言使用英语。"
+  "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.": "TinyASR 会下载所选语言的模型，没有语言包的语言使用英语。自动检测会从你已下载的语言中选择。"
 }

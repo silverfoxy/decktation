@@ -85,15 +85,18 @@ def test_tinyasr_starts_cpu_worker_without_touching_whisper(monkeypatch, tmp_pat
     native.touch()
     (native.parent / "silero_vad.onnx").touch()
     (native.parent / "tinypar.tpar").touch()
+    (native.parent / "tinylid.bin").touch()
     script = root / "bin/tinyasr_server.py"
     script.parent.mkdir(parents=True, exist_ok=True)
     script.touch()
     interpreter = root / "bin/runtime/bin/python3.11"
     interpreter.parent.mkdir(parents=True)
     interpreter.touch()
-    model = tmp_path / "en-ru-uk.tzf"
+    model = tmp_path / "cache/en-ru-uk.tzf"
+    model.parent.mkdir(parents=True)
     model.touch()
     monkeypatch.setenv("DECKY_PLUGIN_DIR", str(root))
+    monkeypatch.setenv("DECKY_USER_HOME", str(tmp_path))
     monkeypatch.setattr(WoWVoiceChat, "_ensure_tinyasr_model", lambda self, language: model, raising=False)
     captured = []
     def worker(binary, selected, env, use_gpu, **kwargs):
@@ -103,27 +106,30 @@ def test_tinyasr_starts_cpu_worker_without_touching_whisper(monkeypatch, tmp_pat
     service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="ru")
     assert service._load_model() is True
     assert service.inference_device == "cpu"
-    assert captured[0][1] == model and captured[0][3] is False
+    # The worker identity is the language: packs load lazily from the cache.
+    assert captured[0][1] == tmp_path / ".cache/decktation/tinyasr/ru" and captured[0][3] is False
     command = captured[0][4]["command"](4321)
     assert str(script) in command and str(native) in command and "4321" in command
+    assert all(flag in command for flag in ("--cache", "--language", "--lid", "ru"))
     assert service.transcription_language == "ru"  # saved preference survives switching back
 
 
-def test_tinyasr_language_change_reloads_worker_only_when_pack_changes():
+def test_tinyasr_language_change_installs_the_pack_without_restarting(monkeypatch):
     service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="en")
     service.whisper_worker = MagicMock()
-    service.whisper_model = Path("/cache/en-ru-uk.tzf")
-    reloaded = []
-    service._stop_whisper_worker = lambda: service.__dict__.update(whisper_worker=None, whisper_model=None)
-    service._load_model = lambda: reloaded.append(service._effective_transcription_language()) or True
-    # Russian shares the current en-ru-uk pack: no worker restart.
+    installed = []
+    monkeypatch.setattr(service, "_ensure_tinyasr_model",
+                        lambda language: installed.append(language) or Path("/cache/x.tzf"), raising=False)
+    stopped = []
+    service._stop_whisper_worker = lambda: stopped.append(True)
+    # Another language: install its pack, keep the running worker.
     assert service.set_transcription_options("ru") is True
-    assert reloaded == []
-    # French needs the fr-de pack: restart with the new language.
-    service.whisper_worker = MagicMock()
-    service.whisper_model = Path("/cache/en-ru-uk.tzf")
-    assert service.set_transcription_options("fr") is True
-    assert reloaded == ["fr"]
+    assert installed == ["ru"]
+    # Auto detects per recording; it still needs English to fall back on.
+    assert service.set_transcription_options("auto") is True
+    assert installed == ["ru", "en"]
+    assert service._effective_transcription_language() == "auto"
+    assert stopped == []
 
 
 def test_tinyasr_cancel_cleans_partials_and_does_not_install(monkeypatch, tmp_path):

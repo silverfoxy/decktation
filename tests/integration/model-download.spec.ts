@@ -104,7 +104,7 @@ test('TinyASR is visible as a multilingual model and offers its language packs',
   await page.goto('/');
   await page.evaluate(() => (window as any).fixture.control('model_download', {stage: 'idle', modelSize: 'tinyasr-en'}));
   await expect(page.getByRole('button', {name: 'Language: Français'})).toBeEnabled();
-  await expect(page.getByText('TinyASR downloads the model for the selected language. Languages without a pack use English.')).toBeVisible();
+  await expect(page.getByText('TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.')).toBeVisible();
   await page.getByText('Advanced settings', {exact: true}).click();
   await page.getByRole('button', {name: /Model: TinyASR/}).click();
   await expect(page.getByRole('button', {name: /TinyASR/})).toContainText('✓');

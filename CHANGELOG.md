@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- TinyASR can work out the spoken language on its own. Choose **Auto Detect** for
+  TinyASR and tinylid picks among the language packs you have already downloaded,
+  then transcribes with that pack; English is installed as the fallback.
+
 ## [0.5.0] - 2026-12-30
 
 ### Added

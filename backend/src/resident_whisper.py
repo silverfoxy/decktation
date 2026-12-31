@@ -30,10 +30,14 @@ def parakeet_command(interpreter, script, model, port):
             '--model', str(model), '--host', '127.0.0.1', '--port', str(port)]
 
 
-def tinyasr_command(interpreter, script, model, native_lib, vad, para, port):
-    return ['/usr/bin/python3', str(Path(__file__).resolve()), str(interpreter), str(script),
-            '--model', str(model), '--lib', str(native_lib), '--vad', str(vad),
-            '--para', str(para), '--host', '127.0.0.1', '--port', str(port)]
+def tinyasr_command(interpreter, script, cache, native_lib, vad, para, lid, language, port):
+    command = ['/usr/bin/python3', str(Path(__file__).resolve()), str(interpreter), str(script),
+               '--cache', str(cache), '--lib', str(native_lib), '--vad', str(vad),
+               '--para', str(para), '--language', str(language),
+               '--host', '127.0.0.1', '--port', str(port)]
+    if lid is not None:
+        command.extend(['--lid', str(lid)])
+    return command
 
 
 class ResidentWhisper:

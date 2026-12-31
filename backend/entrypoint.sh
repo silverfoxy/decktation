@@ -55,7 +55,7 @@ for soname in libggml.so.0 libggml-base.so.0 libggml-cpu.so.0; do
 done
 cp /transcribe.cpp/LICENSE out/licenses/transcribe.cpp-MIT.txt
 cp /tinyasr-lib.so out/lib/libtinyasr.so
-cp /tinyasr-assets/silero_vad.onnx /tinyasr-assets/tinypar.tpar out/lib/
+cp /tinyasr-assets/silero_vad.onnx /tinyasr-assets/tinypar.tpar /tinyasr-assets/tinylid.bin out/lib/
 cp /tinyasr-src/LICENSE out/licenses/tinyasr-Apache-2.0.txt
 cp tinyasr-NOTICES.txt out/licenses/
 cp /usr/bin/xclip out/

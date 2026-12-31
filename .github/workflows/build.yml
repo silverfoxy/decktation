@@ -144,6 +144,7 @@ jobs:
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/lib/libtinyasr.so'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/lib/silero_vad.onnx'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/lib/tinypar.tpar'
+          unzip -l build-output/decktation.zip | grep -q 'decktation/bin/lib/tinylid.bin'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/licenses/tinyasr-Apache-2.0.txt'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/licenses/tinyasr-NOTICES.txt'
           unzip -l build-output/decktation.zip | grep -q 'decktation/bin/xclip'
