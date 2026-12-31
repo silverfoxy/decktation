@@ -93,10 +93,12 @@ class ResidentWhisper:
         return self.transcribe_detailed(wav_path, language, prompt, hotwords=hotwords)[0]
 
     def transcribe_detailed(self, wav_path, language, prompt, *, hotwords=None):
-        """Return (text, language the worker used), or raise.
+        """Return (text, language the worker used, pack to install), or raise.
 
         The language is only reported by engines that choose one themselves
-        (TinyASR with Auto); for the others it is None.
+        (TinyASR with Auto); for the others it is None. ``pack to install`` names
+        a detected language whose pack is missing, so the host can fetch it for
+        the next recording.
         """
         if self.process.poll() is not None:
             raise RuntimeError(f'Resident {self.device} worker died: ' + self._tail())
@@ -139,7 +141,10 @@ class ResidentWhisper:
         if not isinstance(result.get('text'), str):
             raise RuntimeError('Invalid resident transcript response')
         used = result.get('language')
-        return result['text'], used if isinstance(used, str) and used else None
+        download = result.get('download')
+        return (result['text'],
+                used if isinstance(used, str) and used else None,
+                download if isinstance(download, str) and download else None)
 
     def close(self):
         if self.process is not None:

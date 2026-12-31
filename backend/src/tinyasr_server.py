@@ -24,6 +24,9 @@ from tinyasr_languages import (
 logger = logging.getLogger("tinyasr_server")
 _ERROR_SIZE = 1024
 _SAMPLE_RATE = 16000
+# Used when detection has no opinion, and to keep a recording when the detected
+# language's pack is not installed yet.
+FALLBACK_LANGUAGE = "en"
 
 
 class TinyASREngine:
@@ -64,6 +67,8 @@ class TinyASREngine:
         # Detection is optional: without a detector the worker still serves the
         # languages it is asked for explicitly.
         self._detector = detector
+        # Set when detection picks a language whose pack is not installed yet.
+        self.pending_download = None
 
     def close(self):
         for handle in self._models.values():
@@ -111,13 +116,18 @@ class TinyASREngine:
     def _detected_language(self, samples):
         """Detect among every language the pinned packs cover."""
         candidates = tinyasr_candidates()
-        code, probability = self._detector.detect(samples, candidates)
+        try:
+            code, probability = self._detector.detect(samples, candidates)
+        except Exception as error:
+            # A detector that cannot answer must not cost a recording.
+            logger.warning("language detection failed (%s); using English", error)
+            return FALLBACK_LANGUAGE
         language = tinyasr_language_from_code(code) if code else None
         if language is None:
             # No speech, or nothing the packs cover: English keeps dictation
             # working instead of failing the recording.
             logger.info("tinylid returned %r; using English", code)
-            return "en"
+            return FALLBACK_LANGUAGE
         logger.info("tinylid detected %s (p=%.3f) -> %s", code, probability, language)
         return language
 
@@ -131,10 +141,24 @@ class TinyASREngine:
 
     def transcribe(self, pcm, *, language=AUTO_LANGUAGE, hotwords="", prompt=""):
         samples = np.ascontiguousarray(pcm, dtype=np.float32)
+        auto = (language or self._language or AUTO_LANGUAGE).lower() == AUTO_LANGUAGE
         resolved = self._resolve_language(samples, language)
+        self.pending_download = None
+        try:
+            model = self._handle(resolved)
+        except LanguagePackRequired:
+            if not auto:
+                # An explicitly chosen language: the host installs its pack.
+                raise
+            # Detection picked a language this device cannot speak yet. Keep the
+            # recording by transcribing it with the fallback pack, and ask the
+            # host for the pack so the next one is right.
+            logger.info("no %s pack installed; transcribing as %s", resolved, FALLBACK_LANGUAGE)
+            self.pending_download = resolved
+            resolved = FALLBACK_LANGUAGE
+            model = self._handle(resolved)
         # Reported back to the host so the interface can name the language used.
         self.last_language = resolved
-        model = self._handle(resolved)
         error = ctypes.create_string_buffer(_ERROR_SIZE)
         file = self._lib.tinyasr_file_new(model, resolved.encode("utf-8"), 4, error, len(error))
         if not file:
@@ -190,8 +214,16 @@ def main(argv=None):
     logging.basicConfig(level=logging.INFO)
     detector = None
     if args.lid is not None:
-        detector = create_detector(args.detector, lib=args.lib, model=args.lid, vad=args.vad,
-                                   threads=max(1, min(4, (os.cpu_count() or 2) // 2)))
+        try:
+            detector = create_detector(args.detector, lib=args.lib, model=args.lid, vad=args.vad,
+                                       threads=max(1, min(4, (os.cpu_count() or 2) // 2)))
+        except Exception as error:
+            # Losing detection must not lose dictation: the worker still serves
+            # every language it is asked for by name.
+            logger.warning("language detection is unavailable (%s)", error)
+            detector = None
+    else:
+        logger.info("no detector model given; only explicit languages are served")
     try:
         with TinyASREngine(args.cache, args.lib, args.vad, args.para, args.language, detector) as engine:
             server = make_server(engine, args.host, args.port, context_fields=True)

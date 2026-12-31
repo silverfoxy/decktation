@@ -183,6 +183,11 @@ def make_server(engine, host, port, *, context_fields=False):
             language_used = getattr(engine, "last_language", None)
             if isinstance(language_used, str) and language_used:
                 payload["language"] = language_used
+            # Detection can pick a language this device has no pack for; the host
+            # fetches it for the next recording instead of failing this one.
+            download = getattr(engine, "pending_download", None)
+            if isinstance(download, str) and download:
+                payload["download"] = download
             self._reply(200, payload)
 
     return http.server.ThreadingHTTPServer((host, port), Handler)

@@ -328,6 +328,9 @@ class WoWVoiceChat:
         # Language the active worker last reported (TinyASR Auto detection).
         self.last_transcription_language = None
         self._tinyasr_install_language = None
+        # Detected languages whose packs are being fetched in the background.
+        self._installing = set()
+        self._install_lock = threading.Lock()
         self.pending_draft = None
         self._recording_controller_output = None
         self._pending_controller_output = None
@@ -830,17 +833,18 @@ class WoWVoiceChat:
             logger.debug("Overlay status update failed: %s", error)
 
     def _tinyasr_transcribe(self, wav_path, initial_prompt, hotwords):
-        """Transcribe with TinyASR, installing the detected language's pack if needed.
+        """Transcribe with TinyASR; a detected language never costs a recording.
 
         Returns (text, language the worker used).
         """
         language = self._effective_transcription_language()
         try:
-            return self.whisper_worker.transcribe_detailed(
+            text, language_used, download = self.whisper_worker.transcribe_detailed(
                 wav_path, language, initial_prompt, hotwords=hotwords)
         except LanguagePackRequired as required:
-            # Auto picked a language whose pack is not installed: install it (the
-            # panel and the overlay both show the download) and repeat the request.
+            # The language was asked for by name and its pack is not installed:
+            # install it (the panel and the overlay both show the download) and
+            # repeat the request.
             logger.info("Installing the TinyASR pack for %s", required.language)
             self._tinyasr_install_language = required.language
             self._set_overlay_status(f"{tinyasr_language_badge(required.language)} · 0%")
@@ -849,8 +853,37 @@ class WoWVoiceChat:
             finally:
                 self._tinyasr_install_language = None
                 self._set_overlay_status("")
-            return self.whisper_worker.transcribe_detailed(
+            text, language_used, download = self.whisper_worker.transcribe_detailed(
                 wav_path, language, initial_prompt, hotwords=hotwords)
+        if download:
+            # Auto heard a language whose pack is missing. This transcript is
+            # already in hand, so the pack is fetched in the background.
+            self._install_detected_pack(download)
+        return text, language_used
+
+    def _install_detected_pack(self, language):
+        """Fetch a detected language's pack without delaying the transcript."""
+        with self._install_lock:
+            if language in self._installing:
+                return
+            self._installing.add(language)
+
+        def install():
+            try:
+                logger.info("Installing the detected TinyASR pack for %s", language)
+                self._tinyasr_install_language = language
+                self._set_overlay_status(f"{tinyasr_language_badge(language)} · 0%")
+                self._ensure_tinyasr_model(language)
+            except Exception as error:
+                logger.warning("Could not install the %s TinyASR pack: %s", language, error)
+            finally:
+                self._tinyasr_install_language = None
+                self._set_overlay_status("")
+                with self._install_lock:
+                    self._installing.discard(language)
+
+        threading.Thread(target=install, daemon=True,
+                         name=f"decktation-pack-{language}").start()
 
     def _transcribe_with_worker(self, audio_input, initial_prompt, hotwords):
         """Send one recording to the active resident worker."""

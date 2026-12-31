@@ -93,11 +93,12 @@ def test_worker_reports_the_language_it_used(tmp_path):
 
     class HTTP:
         def open(self, request, timeout):
-            return io.BytesIO(json.dumps({'text': 'bonjour', 'language': 'fr'}).encode())
+            return io.BytesIO(json.dumps(
+                {'text': 'bonjour', 'language': 'en', 'download': 'fr'}).encode())
 
     worker.http = HTTP()
     wav = tmp_path / 'audio.wav'; wav.write_bytes(b'RIFF-audio')
-    assert worker.transcribe_detailed(wav, 'auto', '') == ('bonjour', 'fr')
+    assert worker.transcribe_detailed(wav, 'auto', '') == ('bonjour', 'en', 'fr')
     # transcribe() keeps its old single-value contract.
     assert worker.transcribe(wav, 'auto', '') == 'bonjour'
 

@@ -111,9 +111,13 @@ def test_native_jfk_smoke():
     root = Path(root_value)
     lib = root / "libtinyasr.so"
     model = root / "models/en-ru-uk.tzf"
-    vad = root / "models/silero_vad.onnx"
-    para = root / "models/tinypar.tpar"
+    assets = root / "assets" if (root / "assets").is_dir() else root / "models"
+    vad = assets / "silero_vad.onnx"
+    para = assets / "tinypar.tpar"
     clip = root / "jfk.f32le"
+    for path in (lib, model, vad, para, clip):
+        if not path.is_file():
+            pytest.skip(f"jfk smoke fixtures are incomplete under {root}")
     import subprocess
     command = [sys.executable, "-c", "import numpy as np; from tinyasr_server import TinyASREngine; "
                "from pathlib import Path; import sys; r=Path(sys.argv[1]); "
@@ -230,6 +234,25 @@ def test_http_reports_the_language_the_engine_used(monkeypatch):
     assert json_module.loads(payload) == {"text": "bonjour", "language": "fr"}
 
 
+def test_http_reports_a_pack_the_host_should_install(monkeypatch):
+    import json as json_module
+    import parakeet_server
+    monkeypatch.setattr(parakeet_server, "wav_to_pcm16k", lambda audio: [0.0] * 3200)
+
+    class Engine:
+        # Auto heard French, had no pack, and transcribed with the fallback.
+        pending_download = "fr"
+
+        def transcribe(self, pcm, *, language="en", hotwords="", prompt=""):
+            return "bonjour"
+
+    status, payload = request(make_server(Engine(), "127.0.0.1", 0, context_fields=True), "POST",
+                              "/inference", _inference_body(),
+                              {"Content-Type": "multipart/form-data; boundary=abc"})
+    assert status == 200
+    assert json_module.loads(payload) == {"text": "bonjour", "download": "fr"}
+
+
 def test_http_asks_the_host_for_a_language_pack(monkeypatch):
     import json as json_module
     import parakeet_server
@@ -279,6 +302,19 @@ def test_native_auto_detection_smoke():
         "    pcm = np.fromfile(r / f'{name}.f32le', dtype='<f4')",
         "    print(f'{name}={e._detected_language(pcm)}')",
         "    assert e.transcribe(pcm, language='auto').strip(), name",
+        "# A detected language with no installed pack must still transcribe.",
+        "class FakeDetector:",
+        "    def detect(self, samples, candidates):",
+        "        return 'fr', 0.9",
+        "    def close(self):",
+        "        pass",
+        "e._detector = FakeDetector()",
+        "pcm = np.fromfile(r / 'en.f32le', dtype='<f4')",
+        "text = e.transcribe(pcm, language='auto')",
+        "assert text.strip(), 'fallback transcript'",
+        "assert e.pending_download == 'fr', e.pending_download",
+        "assert e.last_language == 'en', e.last_language",
+        "print('fallback=fr->en')",
         "e.close()",
         "d.close()",
     ])

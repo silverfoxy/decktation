@@ -6,6 +6,8 @@ from unittest.mock import MagicMock
 
 import pytest
 import decktation_backend as backend
+import threading
+
 import wow_voice_chat
 from tinyasr_languages import LanguagePackRequired
 from tinyasr_languages import effective_language, tinyasr_pack, TINYASR_LANGUAGE_PACK
@@ -167,7 +169,7 @@ def test_tinyasr_profile_editor_reports_effective_language_without_rewriting_sav
 def test_tinyasr_passes_effective_language_hotwords_and_prompt_as_separate_worker_fields():
     service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="ru")
     service.whisper_worker = MagicMock()
-    service.whisper_worker.transcribe_detailed.return_value = ("recognized", "ru")
+    service.whisper_worker.transcribe_detailed.return_value = ("recognized", "ru", None)
     service.inference_device = "cpu"
     service.save_audio_to_wav = lambda *args, **kwargs: None
     assert service._transcribe_with_worker([0.0, 0.1], "game context", "Azeroth, Orgrimmar") == "recognized"
@@ -180,7 +182,7 @@ def test_tinyasr_uses_english_for_worker_and_channel_commands(monkeypatch):
     service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="sw",
                            spoken_punctuation=True)
     worker = MagicMock()
-    worker.transcribe_detailed.return_value = ("party hello comma", "en")
+    worker.transcribe_detailed.return_value = ("party hello comma", "en", None)
     worker.process.pid = 123
     service.whisper_worker = worker
     service.inference_device = "cpu"
@@ -241,34 +243,57 @@ def test_tinyasr_language_failure_restores_previous_language(monkeypatch, tmp_pa
     assert backend._read_button_config()["transcriptionLanguage"] == "en"
 
 
-def test_tinyasr_auto_installs_the_detected_language_pack(monkeypatch):
+def test_tinyasr_detected_pack_is_fetched_without_losing_the_transcript(monkeypatch):
     statuses = []
     service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language=None,
                            overlay_status=statuses.append)
     worker = MagicMock()
     worker.process.pid = 123
-    attempts = []
-
-    def transcribe_detailed(wav, language, prompt, *, hotwords=None):
-        attempts.append(language)
-        if len(attempts) == 1:
-            raise LanguagePackRequired("fr")
-        return "bonjour", "fr"
-
-    worker.transcribe_detailed.side_effect = transcribe_detailed
+    # Auto transcribed with the fallback pack and asked for the detected one.
+    worker.transcribe_detailed.return_value = ("bonjour", "en", "fr")
     service.whisper_worker = worker
     service.inference_device = "cpu"
     service.save_audio_to_wav = lambda *a, **kw: None
     service._prepare_audio = lambda audio, sample_rate: [0., 0.1]
     installed = []
-    monkeypatch.setattr(service, "_ensure_tinyasr_model",
-                        lambda language: installed.append(language), raising=False)
+    fetched = threading.Event()
+
+    def install(language):
+        installed.append(language)
+        fetched.set()
+
+    monkeypatch.setattr(service, "_ensure_tinyasr_model", install, raising=False)
+    # The recording is delivered immediately; only the pack download is deferred.
     assert service.transcribe_audio([0., 0.1]) == "bonjour"
-    # The pack for the detected language is installed, then the request is repeated.
+    assert fetched.wait(5)
     assert installed == ["fr"]
-    assert attempts == ["auto", "auto"]
-    assert service.last_transcription_language == "fr"
-    # The overlay is told, then cleared.
+    assert worker.transcribe_detailed.call_args.args[1] == "auto"
+    assert service.last_transcription_language == "en"
+    # The overlay names the pack being fetched, then clears again.
     assert statuses[0] == "FR · 0%"
     assert statuses[-1] == ""
-    assert service.pending_draft is None or service.pending_draft.get("language") == "FR"
+
+
+def test_tinyasr_does_not_fetch_the_same_pack_twice_at_once(monkeypatch):
+    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language=None)
+    worker = MagicMock()
+    worker.transcribe_detailed.return_value = ("salut", "en", "fr")
+    service.whisper_worker = worker
+    service.inference_device = "cpu"
+    service.save_audio_to_wav = lambda *a, **kw: None
+    service._prepare_audio = lambda audio, sample_rate: [0., 0.1]
+    started = threading.Event()
+    release = threading.Event()
+
+    def install(language):
+        started.set()
+        assert release.wait(5)
+
+    monkeypatch.setattr(service, "_ensure_tinyasr_model", install, raising=False)
+    assert service.transcribe_audio([0., 0.1]) == "salut"
+    assert started.wait(5)
+    try:
+        assert service.transcribe_audio([0., 0.1]) == "salut"
+        assert service._installing == {"fr"}
+    finally:
+        release.set()
