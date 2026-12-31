@@ -21,6 +21,11 @@
         "artifact": "https://github.com/silverfoxy/decktation/releases/download/master-37ef5f27b1c7bb4caf6b350bfaee7fd428191f92/decktation.zip"
       },
       {
+        "name": "0.5.1",
+        "hash": "5b5ecd71a6ba00b71d9f1123b5bfeb670a8077190d81b3847fd3653de4c7c652",
+        "artifact": "https://github.com/silverfoxy/decktation/releases/download/v0.5.1/decktation.zip"
+      },
+      {
         "name": "0.5.0",
         "hash": "b2d92dced558c12e999820e96ef69442e0af37d6fd8e19b0f1599c7c14260504",
         "artifact": "https://github.com/silverfoxy/decktation/releases/download/v0.5.0/decktation.zip"
