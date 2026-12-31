@@ -1,5 +1,6 @@
 """TinyASR native worker and HTTP contract tests."""
 import http.client
+import json
 import io
 import os
 from pathlib import Path
@@ -12,7 +13,8 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend" / "src"))
-from tinyasr_languages import tinyasr_language_from_code, tinyasr_languages_for_packs
+from tinyasr_languages import (LanguagePackRequired, tinyasr_candidates,
+                               tinyasr_language_from_code)
 from tinyasr_server import TinyASREngine, make_server
 
 
@@ -115,7 +117,7 @@ def test_native_jfk_smoke():
     import subprocess
     command = [sys.executable, "-c", "import numpy as np; from tinyasr_server import TinyASREngine; "
                "from pathlib import Path; import sys; r=Path(sys.argv[1]); "
-               "e=TinyASREngine(r/'models/en-ru-uk.tzf',r/'libtinyasr.so',"
+               "e=TinyASREngine(r/'models',r/'libtinyasr.so',"
                "r/'models/silero_vad.onnx',r/'models/tinypar.tpar'); "
                "print(e.transcribe(np.fromfile(r/'jfk.f32le',dtype='<f4'), hotwords='country', prompt='public speech')); e.close()", str(root)]
     assert all(p.is_file() for p in (lib, model, vad, para, clip))
@@ -124,19 +126,21 @@ def test_native_jfk_smoke():
     assert "country" in result.stdout.lower(), result.stdout
 
 
-def test_language_codes_map_back_to_pack_languages():
+
+
+def test_language_codes_map_back_and_candidates_cover_every_pack():
     # tinylid names script and dialect variants with a subtag.
     assert tinyasr_language_from_code("uz-Cyrl") == "uz"
     assert tinyasr_language_from_code("ku-Sorani") == "ku"
     assert tinyasr_language_from_code("UK") == "uk"
     assert tinyasr_language_from_code("") is None
     assert tinyasr_language_from_code("xx") is None
-    assert tinyasr_languages_for_packs({"en-ru-uk"}) == ["en", "ru", "uk"]
-    assert tinyasr_languages_for_packs({"en-ru-uk", "fr-de"}) == ["de", "en", "fr", "ru", "uk"]
+    candidates = tinyasr_candidates().split(",")
+    assert candidates == sorted(candidates) and "en" in candidates and "ru" in candidates
 
 
 class _Detector:
-    """Stand-in for the native tinylid engine."""
+    """Stand-in for a spoken-language detector."""
 
     def __init__(self, code, probability=0.9):
         self.code = code
@@ -149,54 +153,104 @@ class _Detector:
 
 
 def _engine(cache, language="auto", detector=None):
-    """An engine with the native library stubbed out."""
+    """An engine with the native library and packs stubbed out."""
     engine = TinyASREngine.__new__(TinyASREngine)
     engine._cache = cache
     engine._language = language
     engine._detector = detector
+    engine._models = {}
     return engine
 
 
-def test_auto_detection_resolves_the_installed_pack(tmp_path):
-    (tmp_path / "en-ru-uk.tzf").touch()
-    (tmp_path / "ku.tzf").touch()
-    detector = _Detector("ku-Sorani")
+def test_auto_detection_offers_every_supported_language(tmp_path):
+    detector = _Detector("fr")
     engine = _engine(tmp_path, detector=detector)
     samples = np.zeros(1600, dtype=np.float32)
-    assert engine._resolve_language(samples, "auto") == "ku"
-    # Candidates cover every language the installed packs hold.
-    assert detector.candidates == "en,ku,ru,uk"
+    assert engine._resolve_language(samples, "auto") == "fr"
+    assert detector.candidates == tinyasr_candidates()
     # An explicit language is never detected.
     assert engine._resolve_language(samples, "FR") == "fr"
 
 
-def test_auto_detection_falls_back_when_nothing_is_heard(tmp_path):
-    (tmp_path / "en-ru-uk.tzf").touch()
+def test_auto_detection_falls_back_to_english(tmp_path):
     engine = _engine(tmp_path, detector=_Detector(""))
+    assert engine._resolve_language(np.zeros(1600, dtype=np.float32), "auto") == "en"
+    engine = _engine(tmp_path, detector=_Detector("xx-Unknown"))
     assert engine._resolve_language(np.zeros(1600, dtype=np.float32), "auto") == "en"
 
 
-def test_auto_detection_ignores_languages_without_a_pack(tmp_path):
-    (tmp_path / "fr-de.tzf").touch()
-    engine = _engine(tmp_path, detector=_Detector("ja"))
-    assert engine._resolve_language(np.zeros(1600, dtype=np.float32), "auto") == "de"
-
-
-def test_auto_detection_needs_an_installed_pack(tmp_path):
-    engine = _engine(tmp_path, detector=_Detector("en"))
-    with pytest.raises(RuntimeError, match="installed language pack"):
-        engine._resolve_language(np.zeros(1600, dtype=np.float32), "auto")
-
-
-def test_auto_detection_is_unavailable_without_the_lid_model(tmp_path):
-    (tmp_path / "en-ru-uk.tzf").touch()
+def test_auto_detection_is_unavailable_without_a_detector(tmp_path):
     engine = _engine(tmp_path, detector=None)
     with pytest.raises(RuntimeError, match="not available"):
         engine._resolve_language(np.zeros(1600, dtype=np.float32), "auto")
 
 
+def test_missing_pack_asks_the_host_to_install_it(tmp_path):
+    engine = _engine(tmp_path, detector=_Detector("fr"))
+    with pytest.raises(LanguagePackRequired) as required:
+        engine._handle("fr")
+    assert required.value.language == "fr"
+    assert required.value.code == "pack-required"
+
+
+def test_any_detector_can_be_used(tmp_path):
+    # The engine only needs detect(); nothing here is tinylid-specific.
+    class Custom:
+        def detect(self, samples, candidates):
+            return "ru", 0.5
+
+    assert _engine(tmp_path, detector=Custom())._resolve_language(
+        np.zeros(1600, dtype=np.float32), "auto") == "ru"
+    from language_detection import create_detector
+    with pytest.raises(ValueError, match="Unknown language detector"):
+        create_detector("does-not-exist")
+
+
+def _inference_body():
+    return (b'--abc\r\nContent-Disposition: form-data; name="file"; filename="audio.wav"\r\n\r\n'
+            + wav_bytes() + b'\r\n--abc--\r\n')
+
+
+def test_http_reports_the_language_the_engine_used(monkeypatch):
+    import json as json_module
+    import parakeet_server
+    monkeypatch.setattr(parakeet_server, "wav_to_pcm16k", lambda audio: [0.0] * 3200)
+
+    class Engine:
+        last_language = "fr"
+
+        def transcribe(self, pcm, *, language="en", hotwords="", prompt=""):
+            return "bonjour"
+
+    status, payload = request(make_server(Engine(), "127.0.0.1", 0, context_fields=True), "POST",
+                              "/inference", _inference_body(),
+                              {"Content-Type": "multipart/form-data; boundary=abc"})
+    assert status == 200
+    assert json_module.loads(payload) == {"text": "bonjour", "language": "fr"}
+
+
+def test_http_asks_the_host_for_a_language_pack(monkeypatch):
+    import json as json_module
+    import parakeet_server
+    monkeypatch.setattr(parakeet_server, "wav_to_pcm16k", lambda audio: [0.0] * 3200)
+
+    class Engine:
+        def transcribe(self, pcm, *, language="en", hotwords="", prompt=""):
+            raise LanguagePackRequired("fr")
+
+    status, payload = request(make_server(Engine(), "127.0.0.1", 0, context_fields=True), "POST",
+                              "/inference", _inference_body(),
+                              {"Content-Type": "multipart/form-data; boundary=abc"})
+    assert status == 409
+    assert json_module.loads(payload) == {
+        "error": "TinyASR language pack is not installed: fr",
+        "code": "pack-required",
+        "language": "fr",
+    }
+
+
 def test_native_auto_detection_smoke():
-    """Real tinylid detection, when the pinned native fixtures are available.
+    """Real detection through the detector factory, when native fixtures exist.
 
     Runs in a subprocess: conftest replaces numpy with a mock for the rest of
     the suite, and the native engine needs the real array protocol.
@@ -213,15 +267,19 @@ def test_native_auto_detection_smoke():
     program = '\n'.join([
         "import numpy as np, sys",
         "from pathlib import Path",
+        "from language_detection import create_detector",
         "from tinyasr_server import TinyASREngine",
         "r = Path(sys.argv[1])",
+        "d = create_detector('tinylid', lib=r/'libtinyasr.so', model=r/'assets/tinylid.bin',",
+        "                    vad=r/'assets/silero_vad.onnx')",
         "e = TinyASREngine(r/'models', r/'libtinyasr.so', r/'assets/silero_vad.onnx',",
-        "                 r/'assets/tinypar.tpar', 'auto', r/'assets/tinylid.bin')",
+        "                 r/'assets/tinypar.tpar', 'auto', d)",
         "for name in ('en', 'ru'):",
         "    pcm = np.fromfile(r / f'{name}.f32le', dtype='<f4')",
         "    print(f'{name}={e._detected_language(pcm)}')",
         "    assert e.transcribe(pcm, language='auto').strip(), name",
         "e.close()",
+        "d.close()",
     ])
     import subprocess
     result = subprocess.run(

@@ -167,12 +167,23 @@ def make_server(engine, host, port, *, context_fields=False):
                     else:
                         text = engine.transcribe(pcm) or ""
             except Exception as error:  # engine failure must not kill the worker
+                # An engine may need something installed first (a TinyASR
+                # language pack); let the host act on that instead of failing.
+                language = getattr(error, "language", None)
+                if getattr(error, "code", None) == "pack-required" and language:
+                    logger.info("language pack required: %s", language)
+                    self._reply(409, {"error": str(error), "code": "pack-required", "language": language})
+                    return
                 logger.exception("inference failed")
                 self._reply(500, {"error": f"inference failed: {error}"})
                 return
             logger.info("inference: samples=%d requested_language=%s chars=%d",
                         len(pcm), language or "auto", len(text))
-            self._reply(200, {"text": text.strip()})
+            payload = {"text": text.strip()}
+            language_used = getattr(engine, "last_language", None)
+            if isinstance(language_used, str) and language_used:
+                payload["language"] = language_used
+            self._reply(200, payload)
 
     return http.server.ThreadingHTTPServer((host, port), Handler)
 

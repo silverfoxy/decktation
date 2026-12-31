@@ -301,5 +301,5 @@
   "Multilingual": "Многоязычная",
   "TinyASR languages": "Языки TinyASR",
   "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR работает локально на ЦП и загружает модель для выбранного языка.",
-  "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.": "TinyASR загружает модель выбранного языка и использует английский для языков без пакета. Автоопределение выбирает среди загруженных языков."
+  "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.": "TinyASR загружает модель выбранного языка и использует английский для языков без пакета. Автоопределение выбирает язык по речи и при необходимости загружает его пакет."
 }

@@ -23,6 +23,8 @@ class RecordingOverlay:
         self.preview = None
         self.desired_state = "hidden"
         self.transcribing_label = "Transcribing..."
+        # Optional detail under the recording indicator (language, download).
+        self.status = ""
         self.discovery_thread = None
         self.next_discovery = 0
         if self.enabled:
@@ -138,6 +140,8 @@ class RecordingOverlay:
         state_file = self.directory / "state"
         temp_file = self.directory / "state.new"
         payload = dict(self.preview) if self.preview and state in ("review", "countdown", "result") else {"mode": state}
+        if self.status and state in ("compact", "transcribing"):
+            payload["status"] = self.status
         temp_file.write_text(json.dumps(payload, ensure_ascii=False) + "\n")
         os.chmod(temp_file, 0o644)
         temp_file.replace(state_file)
@@ -153,6 +157,19 @@ class RecordingOverlay:
             self.transcribing_label = label
             if self.directory:
                 self._write_label()
+
+    def set_status(self, text):
+        """Detail line under the recording indicator: the language in use, progress."""
+        with self.lock:
+            text = (text or "").strip()
+            if text == self.status:
+                return
+            self.status = text
+            try:
+                if self.directory and self.desired_state in ("compact", "transcribing"):
+                    self._write_state(self.desired_state)
+            except OSError as exc:
+                self.logger.warning("Recording overlay status update failed: %s", exc)
 
     def show(self, state):
         with self.lock:

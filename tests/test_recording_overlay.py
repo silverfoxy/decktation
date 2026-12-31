@@ -185,3 +185,28 @@ def test_status_reports_active_whisper_cpp_device(monkeypatch):
     assert result["success"] is True, result
     assert result["model_ready"] is True
     assert result["inference_device"] == "cpu"
+
+
+def test_status_detail_is_published_with_the_recording_state(tmp_path, monkeypatch):
+    overlay = RecordingOverlay("/plugin", MagicMock(), enabled=False)
+    overlay.enabled = True
+    overlay.directory = tmp_path
+    overlay.desired_state = "transcribing"
+    monkeypatch.setattr(overlay, "_write_label", lambda: None)
+
+    overlay.set_status("fr · 42%")
+    assert json.loads((tmp_path / "state").read_text()) == {"mode": "transcribing", "status": "fr · 42%"}
+
+    overlay.set_status("  ")
+    assert json.loads((tmp_path / "state").read_text()) == {"mode": "transcribing"}
+
+
+def test_status_detail_is_not_written_while_hidden(tmp_path):
+    overlay = RecordingOverlay("/plugin", MagicMock(), enabled=False)
+    overlay.directory = tmp_path
+    overlay.desired_state = "hidden"
+
+    overlay.set_status("fr")
+
+    assert overlay.status == "fr"  # kept for the next recording
+    assert not (tmp_path / "state").exists()

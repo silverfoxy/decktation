@@ -20,12 +20,12 @@ test('TinyASR offers only its pack languages and downloads the selected one',()=
  assert.match(source,/tinyasrSelected\s*\?\s*\(transcriptionLanguage === "auto" \? "auto" : TINYASR_LANGUAGE_CODES\.has\(transcriptionLanguage\) \? transcriptionLanguage : "en"\)/);
  // Auto Detect is offered for TinyASR and detects among the installed packs.
  assert.match(source,/\{t\("Auto Detect"\)\}/);
- assert.match(source,/\{t\("TinyASR downloads the model for the selected language and falls back to English for languages without a pack\. Auto Detect picks among the languages you have downloaded\."\)\}/);
+ assert.match(source,/\{t\("TinyASR downloads the model for the selected language and falls back to English for languages without a pack\. Auto Detect picks the language from what you say and downloads its pack when needed\."\)\}/);
 });
 test('TinyASR description and labels are available in every locale',()=>{
  const keys=['TinyASR','Multilingual','TinyASR languages','Auto Detect',
   'TinyASR runs locally on the CPU and downloads a model for the selected language.',
-  'TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.'];
+  'TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.'];
  for(const locale of ['en','de','es','fr','ja','ko','pl','pt','ru','zh']){
   const catalog=require('../src/locales/'+locale+'.json');
   for(const key of keys){assert.ok(catalog[key]?.trim(),`${locale}: ${key}`);if(locale!=='en' && key!=='TinyASR')assert.notEqual(catalog[key],key,`${locale}: ${key}`);}

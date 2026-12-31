@@ -434,6 +434,16 @@ class Plugin:
     review_armed_id = None
 
     @staticmethod
+    def _overlay_status(text):
+        """Show a detail line under the recording indicator, if the overlay is up."""
+        if not Plugin.recording_overlay:
+            return
+        try:
+            Plugin.recording_overlay.set_status(text)
+        except Exception as exc:
+            logger.debug("Could not update overlay status: %s", exc)
+
+    @staticmethod
     def _pending_changed(draft):
         if not Plugin.recording_overlay:
             return
@@ -926,6 +936,7 @@ class Plugin:
                 confirm_delay=2.0 if confirm_mode else 0,
                 review_mode=saved_config.get("sendingMode") == "review",
                 pending_callback=Plugin._pending_changed,
+                overlay_status=Plugin._overlay_status,
                 manual_send=manual_send,
                 type_as_keys=saved_config.get("typeAsKeys", False) is True,
                 text_insertion_mode=saved_config["textInsertionMode"],

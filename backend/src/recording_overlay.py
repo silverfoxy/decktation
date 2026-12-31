@@ -224,7 +224,8 @@ class Indicator(Gtk.Window):
                 label = STATE.with_name("label").read_text(encoding="utf-8").strip() or label
             except (OSError, UnicodeError):
                 pass
-        draw_recording(ctx, self.mode, time.monotonic() - self.phase, label)
+        status = self.state.get("status", "") if isinstance(self.state, dict) else ""
+        draw_recording(ctx, self.mode, time.monotonic() - self.phase, label, status)
         return False
 
 

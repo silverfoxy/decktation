@@ -1,4 +1,8 @@
-"""Loopback-only TinyASR worker using the native file-recognition C API."""
+"""Loopback-only TinyASR worker using the native file-recognition C API.
+
+The transcription engine knows nothing about how the spoken language is chosen:
+an optional detector (see language_detection) is passed in by main().
+"""
 import argparse
 import ctypes
 import json
@@ -7,88 +11,19 @@ import os
 from pathlib import Path
 
 import numpy as np
+from language_detection import create_detector
 from parakeet_server import make_server
 from tinyasr_languages import (
     AUTO_LANGUAGE,
+    LanguagePackRequired,
+    tinyasr_candidates,
     tinyasr_language_from_code,
-    tinyasr_languages_for_packs,
     tinyasr_pack,
 )
 
 logger = logging.getLogger("tinyasr_server")
 _ERROR_SIZE = 1024
-_LANG_SIZE = 32
 _SAMPLE_RATE = 16000
-
-
-class TinylidEngine:
-    """Spoken-language detection from the tinylid half of the TinyASR library.
-
-    The lid model and the Silero VAD come from the same pinned revision as the
-    packs; the VAD is the file ``tinyasr_load_file`` already takes, so detection
-    hears speech and not the silence around it.
-    """
-
-    def __init__(self, lid, lib, vad, threads):
-        self._lib = ctypes.CDLL(os.fspath(lib))
-        c_void = ctypes.c_void_p
-        c_byte_p = ctypes.POINTER(ctypes.c_uint8)
-        c_float_p = ctypes.POINTER(ctypes.c_float)
-        signatures = {
-            "tinylid_load": (c_void, [c_byte_p, ctypes.c_size_t]),
-            "tinylid_free": (None, [c_void]),
-            "tinylid_set_vad": (ctypes.c_int, [c_void, c_byte_p, ctypes.c_size_t]),
-            "tinylid_set_threads": (None, [c_void, ctypes.c_uint32]),
-            "tinylid_detect": (ctypes.c_int, [c_void, c_float_p, ctypes.c_size_t,
-                                              ctypes.c_char_p, ctypes.c_char_p,
-                                              ctypes.c_size_t, c_float_p]),
-        }
-        for name, (result, arguments) in signatures.items():
-            function = getattr(self._lib, name)
-            function.restype = result
-            function.argtypes = arguments
-        self._model_bytes = Path(lid).read_bytes()
-        self._vad_bytes = Path(vad).read_bytes()
-        # tinylid copies the model, but the source buffer has to outlive the call.
-        self._model_buffer = (ctypes.c_uint8 * len(self._model_bytes)).from_buffer_copy(self._model_bytes)
-        self._model = self._lib.tinylid_load(self._model_buffer, len(self._model_bytes))
-        if not self._model:
-            raise RuntimeError(f"tinylid model load failed: {lid}")
-        try:
-            self._vad_buffer = (ctypes.c_uint8 * len(self._vad_bytes)).from_buffer_copy(self._vad_bytes)
-            if self._lib.tinylid_set_vad(self._model, self._vad_buffer, len(self._vad_bytes)) != 0:
-                raise RuntimeError(f"tinylid VAD load failed: {vad}")
-            self._lib.tinylid_set_threads(self._model, max(1, threads))
-        except BaseException:
-            self.close()
-            raise
-
-    def close(self):
-        if self._model:
-            self._lib.tinylid_free(self._model)
-            self._model = None
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        self.close()
-
-    def detect(self, samples, candidates):
-        """Return (language code, probability); the code is empty when nothing was heard."""
-        if not len(samples):
-            return "", 0.0
-        language_out = ctypes.create_string_buffer(_LANG_SIZE)
-        probability = ctypes.c_float(0.0)
-        found = self._lib.tinylid_detect(
-            self._model,
-            samples.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), len(samples),
-            candidates.encode("utf-8") if candidates else None,
-            language_out, len(language_out), ctypes.byref(probability),
-        )
-        if found != 1:
-            return "", 0.0
-        return language_out.value.decode("utf-8", "replace"), probability.value
 
 
 class TinyASREngine:
@@ -98,7 +33,7 @@ class TinyASREngine:
     can serve every language the user has. Packs load lazily and stay loaded.
     """
 
-    def __init__(self, cache, lib, vad, para, language=AUTO_LANGUAGE, lid=None):
+    def __init__(self, cache, lib, vad, para, language=AUTO_LANGUAGE, detector=None):
         self._cache = Path(cache)
         self._lib = ctypes.CDLL(os.fspath(lib))
         self._vad = vad
@@ -126,11 +61,9 @@ class TinyASREngine:
             function.restype = result
             function.argtypes = arguments
         self._models = {}
-        self._detector = None
-        if lid is not None:
-            # Detection is optional: without a lid model the worker still serves
-            # the languages it is asked for explicitly.
-            self._detector = TinylidEngine(lid, lib, vad, self._threads)
+        # Detection is optional: without a detector the worker still serves the
+        # languages it is asked for explicitly.
+        self._detector = detector
 
     def close(self):
         for handle in self._models.values():
@@ -159,10 +92,8 @@ class TinyASREngine:
         if handle is not None:
             return handle
         if not path.is_file():
-            raise RuntimeError(
-                f"TinyASR language pack is not installed: {path.name}. "
-                "Pick this language in the panel to download it."
-            )
+            # The host installs the pack and repeats the request.
+            raise LanguagePackRequired(language)
         error = ctypes.create_string_buffer(_ERROR_SIZE)
         handle = self._lib.tinyasr_load_file(os.fsencode(path), os.fsencode(self._vad), error, len(error))
         if not handle:
@@ -178,21 +109,15 @@ class TinyASREngine:
         return handle
 
     def _detected_language(self, samples):
-        """Detect among the packs the user has, so a recording never downloads one."""
-        packs = set(self.installed_packs())
-        candidates = tinyasr_languages_for_packs(packs)
-        if not candidates:
-            raise RuntimeError(
-                "TinyASR auto detection needs an installed language pack. "
-                "Pick a language in the panel to download one."
-            )
-        code, probability = self._detector.detect(samples, ",".join(candidates))
+        """Detect among every language the pinned packs cover."""
+        candidates = tinyasr_candidates()
+        code, probability = self._detector.detect(samples, candidates)
         language = tinyasr_language_from_code(code) if code else None
-        if language is None or tinyasr_pack(language)[0] not in packs:
-            # No speech, or nothing the installed packs cover: any real pack
-            # keeps dictation working instead of failing the recording.
-            logger.info("tinylid returned %r; using %s", code, candidates[0])
-            return candidates[0]
+        if language is None:
+            # No speech, or nothing the packs cover: English keeps dictation
+            # working instead of failing the recording.
+            logger.info("tinylid returned %r; using English", code)
+            return "en"
         logger.info("tinylid detected %s (p=%.3f) -> %s", code, probability, language)
         return language
 
@@ -207,6 +132,8 @@ class TinyASREngine:
     def transcribe(self, pcm, *, language=AUTO_LANGUAGE, hotwords="", prompt=""):
         samples = np.ascontiguousarray(pcm, dtype=np.float32)
         resolved = self._resolve_language(samples, language)
+        # Reported back to the host so the interface can name the language used.
+        self.last_language = resolved
         model = self._handle(resolved)
         error = ctypes.create_string_buffer(_ERROR_SIZE)
         file = self._lib.tinyasr_file_new(model, resolved.encode("utf-8"), 4, error, len(error))
@@ -250,8 +177,10 @@ def main(argv=None):
     parser.add_argument("--lib", type=Path, required=True)
     parser.add_argument("--vad", type=Path, required=True)
     parser.add_argument("--para", type=Path, required=True)
+    parser.add_argument("--detector", default="tinylid",
+                        help="language detector to build (see language_detection)")
     parser.add_argument("--lid", type=Path,
-                        help="tinylid model; enables the auto language option")
+                        help="detector model; enables the auto language option")
     parser.add_argument("--language", default=AUTO_LANGUAGE)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, required=True)
@@ -259,13 +188,21 @@ def main(argv=None):
     if args.host != "127.0.0.1":
         parser.error("TinyASR binds 127.0.0.1 only")
     logging.basicConfig(level=logging.INFO)
-    with TinyASREngine(args.cache, args.lib, args.vad, args.para, args.language, args.lid) as engine:
-        server = make_server(engine, args.host, args.port, context_fields=True)
-        try:
-            logger.info("TinyASR listening on %s:%d", args.host, args.port)
-            server.serve_forever()
-        finally:
-            server.server_close()
+    detector = None
+    if args.lid is not None:
+        detector = create_detector(args.detector, lib=args.lib, model=args.lid, vad=args.vad,
+                                   threads=max(1, min(4, (os.cpu_count() or 2) // 2)))
+    try:
+        with TinyASREngine(args.cache, args.lib, args.vad, args.para, args.language, detector) as engine:
+            server = make_server(engine, args.host, args.port, context_fields=True)
+            try:
+                logger.info("TinyASR listening on %s:%d", args.host, args.port)
+                server.serve_forever()
+            finally:
+                server.server_close()
+    finally:
+        if detector is not None:
+            detector.close()
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 import decktation_backend as backend
 import wow_voice_chat
+from tinyasr_languages import LanguagePackRequired
 from tinyasr_languages import effective_language, tinyasr_pack, TINYASR_LANGUAGE_PACK
 from wow_voice_chat import WoWVoiceChat, ModelDownloadCancelled
 
@@ -166,11 +167,11 @@ def test_tinyasr_profile_editor_reports_effective_language_without_rewriting_sav
 def test_tinyasr_passes_effective_language_hotwords_and_prompt_as_separate_worker_fields():
     service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="ru")
     service.whisper_worker = MagicMock()
-    service.whisper_worker.transcribe.return_value = "recognized"
+    service.whisper_worker.transcribe_detailed.return_value = ("recognized", "ru")
     service.inference_device = "cpu"
     service.save_audio_to_wav = lambda *args, **kwargs: None
     assert service._transcribe_with_worker([0.0, 0.1], "game context", "Azeroth, Orgrimmar") == "recognized"
-    args, kwargs = service.whisper_worker.transcribe.call_args
+    args, kwargs = service.whisper_worker.transcribe_detailed.call_args
     assert args[1:] == ("ru", "game context")
     assert kwargs == {"hotwords": "Azeroth, Orgrimmar"}
 
@@ -179,14 +180,14 @@ def test_tinyasr_uses_english_for_worker_and_channel_commands(monkeypatch):
     service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="sw",
                            spoken_punctuation=True)
     worker = MagicMock()
-    worker.transcribe.return_value = "party hello comma"
+    worker.transcribe_detailed.return_value = ("party hello comma", "en")
     worker.process.pid = 123
     service.whisper_worker = worker
     service.inference_device = "cpu"
     service.save_audio_to_wav = lambda *a, **kw: None
     service._prepare_audio = lambda audio, sample_rate: [0., 0.1]
     assert service.transcribe_audio([0., 0.1]) == "party hello,"
-    assert worker.transcribe.call_args.args[1] == "en"
+    assert worker.transcribe_detailed.call_args.args[1] == "en"
     assert service.parse_channel_and_text("party hello")[0] == "party"
     assert service.transcription_language == "sw"
 
@@ -238,3 +239,36 @@ def test_tinyasr_language_failure_restores_previous_language(monkeypatch, tmp_pa
     result = asyncio.run(backend.Plugin().set_transcription_options("fr"))
     assert result["success"] is False
     assert backend._read_button_config()["transcriptionLanguage"] == "en"
+
+
+def test_tinyasr_auto_installs_the_detected_language_pack(monkeypatch):
+    statuses = []
+    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language=None,
+                           overlay_status=statuses.append)
+    worker = MagicMock()
+    worker.process.pid = 123
+    attempts = []
+
+    def transcribe_detailed(wav, language, prompt, *, hotwords=None):
+        attempts.append(language)
+        if len(attempts) == 1:
+            raise LanguagePackRequired("fr")
+        return "bonjour", "fr"
+
+    worker.transcribe_detailed.side_effect = transcribe_detailed
+    service.whisper_worker = worker
+    service.inference_device = "cpu"
+    service.save_audio_to_wav = lambda *a, **kw: None
+    service._prepare_audio = lambda audio, sample_rate: [0., 0.1]
+    installed = []
+    monkeypatch.setattr(service, "_ensure_tinyasr_model",
+                        lambda language: installed.append(language), raising=False)
+    assert service.transcribe_audio([0., 0.1]) == "bonjour"
+    # The pack for the detected language is installed, then the request is repeated.
+    assert installed == ["fr"]
+    assert attempts == ["auto", "auto"]
+    assert service.last_transcription_language == "fr"
+    # The overlay is told, then cleared.
+    assert statuses[0] == "fr · 0%"
+    assert statuses[-1] == ""
+    assert service.pending_draft is None or service.pending_draft.get("language") == "FR"

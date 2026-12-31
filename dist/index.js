@@ -432,7 +432,7 @@
       Multilingual: Multilingual$9,
       "TinyASR languages": "TinyASR languages",
       "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR runs locally on the CPU and downloads a model for the selected language.",
-      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.": "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded."
+      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.": "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed."
     };
 
     var af = "Afrikaans";
@@ -988,7 +988,7 @@
       Multilingual: Multilingual$8,
       "TinyASR languages": "Idiomas de TinyASR",
       "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR se ejecuta localmente en la CPU y descarga un modelo para el idioma seleccionado.",
-      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.": "TinyASR descarga el modelo del idioma seleccionado y usa inglés para los idiomas sin paquete. La detección automática elige entre los idiomas que hayas descargado."
+      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.": "TinyASR descarga el modelo del idioma seleccionado y usa inglés para los idiomas sin paquete. La detección automática elige el idioma de lo que dices y descarga su paquete si hace falta."
     };
 
     var Back$7 = "Назад";
@@ -1341,7 +1341,7 @@
       Multilingual: Multilingual$7,
       "TinyASR languages": "Языки TinyASR",
       "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR работает локально на ЦП и загружает модель для выбранного языка.",
-      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.": "TinyASR загружает модель выбранного языка и использует английский для языков без пакета. Автоопределение выбирает среди загруженных языков."
+      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.": "TinyASR загружает модель выбранного языка и использует английский для языков без пакета. Автоопределение выбирает язык по речи и при необходимости загружает его пакет."
     };
 
     var Back$6 = "Voltar";
@@ -1694,7 +1694,7 @@
       Multilingual: Multilingual$6,
       "TinyASR languages": "Idiomas do TinyASR",
       "TinyASR runs locally on the CPU and downloads a model for the selected language.": "O TinyASR funciona localmente na CPU e transfere o modelo do idioma selecionado.",
-      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.": "O TinyASR baixa o modelo do idioma selecionado e usa inglês para idiomas sem pacote. A detecção automática escolhe entre os idiomas que você já baixou."
+      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.": "O TinyASR baixa o modelo do idioma selecionado e usa inglês para idiomas sem pacote. A detecção automática escolhe o idioma pelo que você fala e baixa o pacote quando necessário."
     };
 
     var Back$5 = "Wstecz";
@@ -2047,7 +2047,7 @@
       Multilingual: Multilingual$5,
       "TinyASR languages": "Języki TinyASR",
       "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR działa lokalnie na CPU i pobiera model dla wybranego języka.",
-      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.": "TinyASR pobiera model wybranego języka, a dla języków bez pakietu używa angielskiego. Automatyczne wykrywanie wybiera spośród pobranych języków."
+      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.": "TinyASR pobiera model wybranego języka, a dla języków bez pakietu używa angielskiego. Automatyczne wykrywanie wybiera język na podstawie wypowiedzi i w razie potrzeby pobiera jego pakiet."
     };
 
     var Back$4 = "뒤로";
@@ -2400,7 +2400,7 @@
       Multilingual: Multilingual$4,
       "TinyASR languages": "TinyASR 언어",
       "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR은 로컬 CPU에서 실행되며 선택한 언어의 모델을 내려받습니다.",
-      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.": "TinyASR은 선택한 언어의 모델을 내려받고, 팩이 없는 언어에는 영어를 사용합니다. 자동 감지는 내려받은 언어 중에서 선택합니다."
+      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.": "TinyASR은 선택한 언어의 모델을 내려받고, 팩이 없는 언어에는 영어를 사용합니다. 자동 감지는 말한 내용에서 언어를 골라 필요하면 해당 팩을 내려받습니다."
     };
 
     var Back$3 = "戻る";
@@ -2753,7 +2753,7 @@
       Multilingual: Multilingual$3,
       "TinyASR languages": "TinyASR の言語",
       "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR はローカルの CPU で動作し、選択した言語のモデルをダウンロードします。",
-      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.": "TinyASR は選択した言語のモデルをダウンロードし、パックのない言語では英語を使います。自動検出は、ダウンロード済みの言語から選択します。"
+      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.": "TinyASR は選択した言語のモデルをダウンロードし、パックのない言語では英語を使います。自動検出は話した内容から言語を選び、必要ならそのパックをダウンロードします。"
     };
 
     var Back$2 = "Zurück";
@@ -3106,7 +3106,7 @@
       Multilingual: Multilingual$2,
       "TinyASR languages": "TinyASR-Sprachen",
       "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR läuft lokal auf der CPU und lädt ein Modell für die ausgewählte Sprache herunter.",
-      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.": "TinyASR lädt das Modell der ausgewählten Sprache und nutzt Englisch für Sprachen ohne Paket. Automatische Erkennung wählt unter den heruntergeladenen Sprachen."
+      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.": "TinyASR lädt das Modell der ausgewählten Sprache und nutzt Englisch für Sprachen ohne Paket. Die automatische Erkennung wählt die Sprache nach dem Gesprochenen und lädt ihr Paket bei Bedarf."
     };
 
     var Back$1 = "Retour";
@@ -3459,7 +3459,7 @@
       Multilingual: Multilingual$1,
       "TinyASR languages": "Langues TinyASR",
       "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR fonctionne localement sur le processeur et télécharge un modèle pour la langue sélectionnée.",
-      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.": "TinyASR télécharge le modèle de la langue sélectionnée et utilise l'anglais pour les langues sans pack. La détection automatique choisit parmi les langues téléchargées."
+      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.": "TinyASR télécharge le modèle de la langue sélectionnée et utilise l'anglais pour les langues sans pack. La détection automatique choisit la langue d'après ce que vous dites et télécharge son pack si besoin."
     };
 
     var Back = "返回";
@@ -3812,7 +3812,7 @@
       Multilingual: Multilingual,
       "TinyASR languages": "TinyASR 语言",
       "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR 在本地 CPU 上运行，并下载所选语言的模型。",
-      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.": "TinyASR 会下载所选语言的模型，没有语言包的语言使用英语。自动检测会从你已下载的语言中选择。"
+      "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.": "TinyASR 会下载所选语言的模型，没有语言包的语言使用英语。自动检测会根据你的说话内容选择语言，并在需要时下载对应的语言包。"
     };
 
     const catalogs = { en: en$1, es, ru, pt, pl, ko, ja, de, fr, zh };
@@ -13976,7 +13976,7 @@
                                     ": ",
                                     languageName(effectiveTranscriptionLanguage, String(WHISPER_LANGUAGE_OPTIONS.find(option => option.data === effectiveTranscriptionLanguage)?.label || effectiveTranscriptionLanguage))),
                                 parakeetSelected && React__default["default"].createElement("div", { style: { fontSize: "12px" } }, t("Parakeet automatically detects the spoken language.")),
-                                tinyasrSelected && React__default["default"].createElement("div", { style: { fontSize: "12px" } }, t("TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks among the languages you have downloaded.")))),
+                                tinyasrSelected && React__default["default"].createElement("div", { style: { fontSize: "12px" } }, t("TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.")))),
                         React__default["default"].createElement(deckyFrontendLib.PanelSectionRow, null,
                             React__default["default"].createElement("div", null,
                                 t("Binding"),
