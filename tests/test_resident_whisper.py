@@ -65,3 +65,57 @@ def test_timeout_kills_worker(tmp_path):
     process.terminate.assert_called_once(); process.kill.assert_called_once()
     assert worker.process is None
     assert process.wait.call_args_list == [call(timeout=1)] * 2
+
+
+def test_worker_language_pack_request_becomes_an_install_request(tmp_path):
+    import urllib.error
+    from tinyasr_languages import LanguagePackRequired
+    worker = resident_whisper.ResidentWhisper.__new__(resident_whisper.ResidentWhisper)
+    worker.process = MagicMock(); worker.process.poll.return_value = None
+    worker.url = 'http://127.0.0.1:1234'
+
+    class HTTP:
+        def open(self, request, timeout):
+            raise urllib.error.HTTPError(request.full_url, 409, 'Conflict', None, io.BytesIO(
+                json.dumps({'error': 'missing', 'code': 'pack-required', 'language': 'fr'}).encode()))
+
+    worker.http = HTTP()
+    wav = tmp_path / 'audio.wav'; wav.write_bytes(b'RIFF-audio')
+    with pytest.raises(LanguagePackRequired) as required:
+        worker.transcribe(wav, 'auto', '')
+    assert required.value.language == 'fr'
+
+
+def test_worker_reports_the_language_it_used(tmp_path):
+    worker = resident_whisper.ResidentWhisper.__new__(resident_whisper.ResidentWhisper)
+    worker.process = MagicMock(); worker.process.poll.return_value = None
+    worker.url = 'http://127.0.0.1:1234'
+
+    class HTTP:
+        def open(self, request, timeout):
+            return io.BytesIO(json.dumps(
+                {'text': 'bonjour', 'language': 'en', 'download': 'fr'}).encode())
+
+    worker.http = HTTP()
+    wav = tmp_path / 'audio.wav'; wav.write_bytes(b'RIFF-audio')
+    assert worker.transcribe_detailed(wav, 'auto', '') == ('bonjour', 'en', 'fr')
+    # transcribe() keeps its old single-value contract.
+    assert worker.transcribe(wav, 'auto', '') == 'bonjour'
+
+
+def test_worker_rejects_other_http_errors(tmp_path):
+    import urllib.error
+    worker = resident_whisper.ResidentWhisper.__new__(resident_whisper.ResidentWhisper)
+    worker.process = MagicMock(); worker.process.poll.return_value = None
+    worker.url = 'http://127.0.0.1:1234'
+
+    worker.device = 'cpu'
+
+    class HTTP:
+        def open(self, request, timeout):
+            raise urllib.error.HTTPError(request.full_url, 500, 'Boom', None, io.BytesIO(b'{}'))
+
+    worker.http = HTTP()
+    wav = tmp_path / 'audio.wav'; wav.write_bytes(b'RIFF-audio')
+    with pytest.raises(RuntimeError, match='rejected the request: 500'):
+        worker.transcribe(wav, 'en', '')

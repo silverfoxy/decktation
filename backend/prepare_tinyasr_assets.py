@@ -19,6 +19,11 @@ ASSETS = {
         "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50",
         "raw_sha256": "0a1d94dd4580a67ba3a38946ff66681e2640bf02e411604410a12b6103896ac9",
     },
+    "tinylid.bin": {
+        "url": BASE + "tinylid.bin.gz",
+        "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876",
+        "raw_sha256": "fd4535843d26625a3267b5ca269e145007c62188da718672930bb409653e64bc",
+    },
 }
 
 

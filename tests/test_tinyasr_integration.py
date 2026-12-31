@@ -6,7 +6,10 @@ from unittest.mock import MagicMock
 
 import pytest
 import decktation_backend as backend
+import threading
+
 import wow_voice_chat
+from tinyasr_languages import LanguagePackRequired
 from tinyasr_languages import effective_language, tinyasr_pack, TINYASR_LANGUAGE_PACK
 from wow_voice_chat import WoWVoiceChat, ModelDownloadCancelled
 
@@ -85,15 +88,18 @@ def test_tinyasr_starts_cpu_worker_without_touching_whisper(monkeypatch, tmp_pat
     native.touch()
     (native.parent / "silero_vad.onnx").touch()
     (native.parent / "tinypar.tpar").touch()
+    (native.parent / "tinylid.bin").touch()
     script = root / "bin/tinyasr_server.py"
     script.parent.mkdir(parents=True, exist_ok=True)
     script.touch()
     interpreter = root / "bin/runtime/bin/python3.11"
     interpreter.parent.mkdir(parents=True)
     interpreter.touch()
-    model = tmp_path / "en-ru-uk.tzf"
+    model = tmp_path / "cache/en-ru-uk.tzf"
+    model.parent.mkdir(parents=True)
     model.touch()
     monkeypatch.setenv("DECKY_PLUGIN_DIR", str(root))
+    monkeypatch.setenv("DECKY_USER_HOME", str(tmp_path))
     monkeypatch.setattr(WoWVoiceChat, "_ensure_tinyasr_model", lambda self, language: model, raising=False)
     captured = []
     def worker(binary, selected, env, use_gpu, **kwargs):
@@ -103,27 +109,30 @@ def test_tinyasr_starts_cpu_worker_without_touching_whisper(monkeypatch, tmp_pat
     service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="ru")
     assert service._load_model() is True
     assert service.inference_device == "cpu"
-    assert captured[0][1] == model and captured[0][3] is False
+    # The worker identity is the language: packs load lazily from the cache.
+    assert captured[0][1] == tmp_path / ".cache/decktation/tinyasr/ru" and captured[0][3] is False
     command = captured[0][4]["command"](4321)
     assert str(script) in command and str(native) in command and "4321" in command
+    assert all(flag in command for flag in ("--cache", "--language", "--lid", "ru"))
     assert service.transcription_language == "ru"  # saved preference survives switching back
 
 
-def test_tinyasr_language_change_reloads_worker_only_when_pack_changes():
+def test_tinyasr_language_change_installs_the_pack_without_restarting(monkeypatch):
     service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="en")
     service.whisper_worker = MagicMock()
-    service.whisper_model = Path("/cache/en-ru-uk.tzf")
-    reloaded = []
-    service._stop_whisper_worker = lambda: service.__dict__.update(whisper_worker=None, whisper_model=None)
-    service._load_model = lambda: reloaded.append(service._effective_transcription_language()) or True
-    # Russian shares the current en-ru-uk pack: no worker restart.
+    installed = []
+    monkeypatch.setattr(service, "_ensure_tinyasr_model",
+                        lambda language: installed.append(language) or Path("/cache/x.tzf"), raising=False)
+    stopped = []
+    service._stop_whisper_worker = lambda: stopped.append(True)
+    # Another language: install its pack, keep the running worker.
     assert service.set_transcription_options("ru") is True
-    assert reloaded == []
-    # French needs the fr-de pack: restart with the new language.
-    service.whisper_worker = MagicMock()
-    service.whisper_model = Path("/cache/en-ru-uk.tzf")
-    assert service.set_transcription_options("fr") is True
-    assert reloaded == ["fr"]
+    assert installed == ["ru"]
+    # Auto detects per recording; it still needs English to fall back on.
+    assert service.set_transcription_options("auto") is True
+    assert installed == ["ru", "en"]
+    assert service._effective_transcription_language() == "auto"
+    assert stopped == []
 
 
 def test_tinyasr_cancel_cleans_partials_and_does_not_install(monkeypatch, tmp_path):
@@ -160,11 +169,11 @@ def test_tinyasr_profile_editor_reports_effective_language_without_rewriting_sav
 def test_tinyasr_passes_effective_language_hotwords_and_prompt_as_separate_worker_fields():
     service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="ru")
     service.whisper_worker = MagicMock()
-    service.whisper_worker.transcribe.return_value = "recognized"
+    service.whisper_worker.transcribe_detailed.return_value = ("recognized", "ru", None)
     service.inference_device = "cpu"
     service.save_audio_to_wav = lambda *args, **kwargs: None
     assert service._transcribe_with_worker([0.0, 0.1], "game context", "Azeroth, Orgrimmar") == "recognized"
-    args, kwargs = service.whisper_worker.transcribe.call_args
+    args, kwargs = service.whisper_worker.transcribe_detailed.call_args
     assert args[1:] == ("ru", "game context")
     assert kwargs == {"hotwords": "Azeroth, Orgrimmar"}
 
@@ -173,14 +182,14 @@ def test_tinyasr_uses_english_for_worker_and_channel_commands(monkeypatch):
     service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language="sw",
                            spoken_punctuation=True)
     worker = MagicMock()
-    worker.transcribe.return_value = "party hello comma"
+    worker.transcribe_detailed.return_value = ("party hello comma", "en", None)
     worker.process.pid = 123
     service.whisper_worker = worker
     service.inference_device = "cpu"
     service.save_audio_to_wav = lambda *a, **kw: None
     service._prepare_audio = lambda audio, sample_rate: [0., 0.1]
     assert service.transcribe_audio([0., 0.1]) == "party hello,"
-    assert worker.transcribe.call_args.args[1] == "en"
+    assert worker.transcribe_detailed.call_args.args[1] == "en"
     assert service.parse_channel_and_text("party hello")[0] == "party"
     assert service.transcription_language == "sw"
 
@@ -232,3 +241,59 @@ def test_tinyasr_language_failure_restores_previous_language(monkeypatch, tmp_pa
     result = asyncio.run(backend.Plugin().set_transcription_options("fr"))
     assert result["success"] is False
     assert backend._read_button_config()["transcriptionLanguage"] == "en"
+
+
+def test_tinyasr_detected_pack_is_fetched_without_losing_the_transcript(monkeypatch):
+    statuses = []
+    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language=None,
+                           overlay_status=statuses.append)
+    worker = MagicMock()
+    worker.process.pid = 123
+    # Auto transcribed with the fallback pack and asked for the detected one.
+    worker.transcribe_detailed.return_value = ("bonjour", "en", "fr")
+    service.whisper_worker = worker
+    service.inference_device = "cpu"
+    service.save_audio_to_wav = lambda *a, **kw: None
+    service._prepare_audio = lambda audio, sample_rate: [0., 0.1]
+    installed = []
+    fetched = threading.Event()
+
+    def install(language):
+        installed.append(language)
+        fetched.set()
+
+    monkeypatch.setattr(service, "_ensure_tinyasr_model", install, raising=False)
+    # The recording is delivered immediately; only the pack download is deferred.
+    assert service.transcribe_audio([0., 0.1]) == "bonjour"
+    assert fetched.wait(5)
+    assert installed == ["fr"]
+    assert worker.transcribe_detailed.call_args.args[1] == "auto"
+    assert service.last_transcription_language == "en"
+    # The overlay names the pack being fetched, then clears again.
+    assert statuses[0] == "FR · 0%"
+    assert statuses[-1] == ""
+
+
+def test_tinyasr_does_not_fetch_the_same_pack_twice_at_once(monkeypatch):
+    service = WoWVoiceChat(lazy_load=True, model_size="tinyasr-en", transcription_language=None)
+    worker = MagicMock()
+    worker.transcribe_detailed.return_value = ("salut", "en", "fr")
+    service.whisper_worker = worker
+    service.inference_device = "cpu"
+    service.save_audio_to_wav = lambda *a, **kw: None
+    service._prepare_audio = lambda audio, sample_rate: [0., 0.1]
+    started = threading.Event()
+    release = threading.Event()
+
+    def install(language):
+        started.set()
+        assert release.wait(5)
+
+    monkeypatch.setattr(service, "_ensure_tinyasr_model", install, raising=False)
+    assert service.transcribe_audio([0., 0.1]) == "salut"
+    assert started.wait(5)
+    try:
+        assert service.transcribe_audio([0., 0.1]) == "salut"
+        assert service._installing == {"fr"}
+    finally:
+        release.set()

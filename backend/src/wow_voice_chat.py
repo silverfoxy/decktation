@@ -33,7 +33,9 @@ from controller_output import capture_output, open_output, press_a, press_b, Con
 from audio_runtime import ensure_audio_environment
 from clipboard_injection import temporary_clipboard
 from resident_whisper import ResidentWhisper, parakeet_command, tinyasr_command
-from tinyasr_languages import tinyasr_pack, TINYASR_LANGUAGE_PACK, TINYASR_MODEL_ID
+from tinyasr_languages import (AUTO_LANGUAGE, LID_ASSET, LID_DETECTOR, LanguagePackRequired,
+                               tinyasr_language_badge, tinyasr_pack, TINYASR_LANGUAGE_PACK,
+                               TINYASR_MODEL_ID)
 from xtest_keyboard import prepare_xtest_keyboard, XTestKeyboardError
 
 
@@ -311,7 +313,7 @@ class WoWVoiceChat:
     def type_as_keys(self, enabled):
         self.text_insertion_mode = "ydotool" if enabled else "paste"
 
-    def __init__(self, context_file="wow_context.json", sample_rate=44100, default_channel="say", lazy_load=False, test_mode=False, test_audio_file=None, preset=None, confirm_delay=0, manual_send=False, transcription_language=None, model_size="base", diagnostic_reporter=None, remember_last_channel=False, last_channel=None, channel_rememberer=None, recording_state_callback=None, review_mode=False, pending_callback=None, metric_reporter=None, spoken_punctuation=False, type_as_keys=False, text_insertion_mode=None, keyboard_backend="ydotool"):
+    def __init__(self, context_file="wow_context.json", sample_rate=44100, default_channel="say", lazy_load=False, test_mode=False, test_audio_file=None, preset=None, confirm_delay=0, manual_send=False, transcription_language=None, model_size="base", diagnostic_reporter=None, remember_last_channel=False, last_channel=None, channel_rememberer=None, recording_state_callback=None, review_mode=False, pending_callback=None, metric_reporter=None, spoken_punctuation=False, type_as_keys=False, text_insertion_mode=None, keyboard_backend="ydotool", overlay_status=None):
         self.preset = preset or {}
         self.diagnostic_reporter = diagnostic_reporter
         self.metric_reporter = metric_reporter
@@ -322,6 +324,13 @@ class WoWVoiceChat:
         self.default_channel = self.preset.get("default_channel", default_channel)
         self.review_mode = review_mode
         self.pending_callback = pending_callback
+        self.overlay_status = overlay_status
+        # Language the active worker last reported (TinyASR Auto detection).
+        self.last_transcription_language = None
+        self._tinyasr_install_language = None
+        # Detected languages whose packs are being fetched in the background.
+        self._installing = set()
+        self._install_lock = threading.Lock()
         self.pending_draft = None
         self._recording_controller_output = None
         self._pending_controller_output = None
@@ -505,8 +514,10 @@ class WoWVoiceChat:
             self.model_cancel_event.clear()
             try:
                 if self.model_size == TINYASR_MODEL["id"]:
-                    model = self._ensure_tinyasr_model(self._effective_transcription_language())
-                    self._start_tinyasr_worker(model)
+                    language = self._effective_transcription_language()
+                    # Auto needs a pack to fall back on and to detect against.
+                    self._ensure_tinyasr_model("en" if language == AUTO_LANGUAGE else language)
+                    self._start_tinyasr_worker(language)
                 elif self.model_size in PARAKEET_MODELS:
                     model = self._ensure_parakeet_model()
                     root = _plugin_root()
@@ -552,6 +563,10 @@ class WoWVoiceChat:
             "received": received, "total": total,
             "updated": now if not previous or received != previous["received"] else previous["updated"],
         }
+        if self._tinyasr_install_language:
+            # A detected language is being installed mid-dictation; say so.
+            percent = int(received * 100 / total) if total else 0
+            self._set_overlay_status(f"{tinyasr_language_badge(self._tinyasr_install_language)} · {percent}%")
 
     def model_download_status(self):
         progress = self.model_download
@@ -651,10 +666,14 @@ class WoWVoiceChat:
                 self.model_stage = "loading"
         return model
 
+    def _tinyasr_cache(self):
+        """Directory holding the installed TinyASR ``<pack>.tzf`` files."""
+        return Path(os.environ.get("DECKY_USER_HOME", Path.home())) / ".cache" / "decktation" / "tinyasr"
+
     def _ensure_tinyasr_model(self, language):
         """Install the pinned, checksum-verified TinyASR pack for a language."""
         pack, url, sha256 = tinyasr_pack(language)
-        cache = Path(os.environ.get("DECKY_USER_HOME", Path.home())) / ".cache" / "decktation" / "tinyasr"
+        cache = self._tinyasr_cache()
         model = cache / f"{pack}.tzf"
         manifest = cache / f"{pack}.sha256"
         # The extracted file's digest is recorded when first verified, so a
@@ -762,7 +781,7 @@ class WoWVoiceChat:
         self.inference_device = "cpu"
         logger.info("Using resident transcribe.cpp Parakeet: model=%s", model)
 
-    def _start_tinyasr_worker(self, model):
+    def _start_tinyasr_worker(self, language):
         """Launch the bundled, loopback-only TinyASR CPU worker."""
         if self._closing.is_set():
             raise RuntimeError("Voice service is shutting down")
@@ -772,29 +791,99 @@ class WoWVoiceChat:
         native = root / "lib" / "libtinyasr.so"
         vad = root / "lib" / "silero_vad.onnx"
         para = root / "lib" / "tinypar.tpar"
-        for dependency in (interpreter, script, native, vad, para):
+        lid = root / "lib" / LID_ASSET
+        for dependency in (interpreter, script, native, vad, para, lid):
             if not dependency.is_file():
                 raise FileNotFoundError(f"Bundled TinyASR dependency not found: {dependency}")
         environment = _vulkan_environment()
         environment["PYTHONPATH"] = ":".join(p for p in (str(root / "python"), environment.get("PYTHONPATH")) if p)
+        cache = self._tinyasr_cache()
+        # The identity is the language, not the pack file: the worker loads packs
+        # lazily, so only a language change (including Auto) needs a new process.
+        identity = cache / language
         worker = ResidentWhisper(
-            None, model, environment, use_gpu=False, timeout=60,
-            command=lambda port: tinyasr_command(interpreter, script, model, native, vad, para, port),
+            None, identity, environment, use_gpu=False, timeout=60,
+            command=lambda port: tinyasr_command(interpreter, script, cache, native, vad, para, lid,
+                                                      LID_DETECTOR, language, port),
         )
         if self._closing.is_set():
             worker.close()
             raise RuntimeError("Voice service is shutting down")
         self.whisper_worker = worker
-        self.whisper_model = model
+        self.whisper_model = identity
         self.inference_device = "cpu"
-        logger.info("Using resident TinyASR CPU transcription: model=%s", model)
+        logger.info("Using resident TinyASR CPU transcription: language=%s", language)
 
     def _effective_transcription_language(self):
         if self.model_size == TINYASR_MODEL["id"]:
+            if self.transcription_language in (None, "", AUTO_LANGUAGE):
+                return AUTO_LANGUAGE
             # TinyASR only knows the languages it ships a pack for; anything
-            # else (including Auto) falls back to the bundled English pack.
+            # else falls back to the bundled English pack.
             return self.transcription_language if self.transcription_language in TINYASR_LANGUAGE_PACK else "en"
         return self.transcription_language
+
+    def _set_overlay_status(self, text):
+        """Detail line under the recording indicator, when one can be shown."""
+        if not self.overlay_status:
+            return
+        try:
+            self.overlay_status(text or "")
+        except Exception as error:  # an overlay failure must never break dictation
+            logger.debug("Overlay status update failed: %s", error)
+
+    def _tinyasr_transcribe(self, wav_path, initial_prompt, hotwords):
+        """Transcribe with TinyASR; a detected language never costs a recording.
+
+        Returns (text, language the worker used).
+        """
+        language = self._effective_transcription_language()
+        try:
+            text, language_used, download = self.whisper_worker.transcribe_detailed(
+                wav_path, language, initial_prompt, hotwords=hotwords)
+        except LanguagePackRequired as required:
+            # The language was asked for by name and its pack is not installed:
+            # install it (the panel and the overlay both show the download) and
+            # repeat the request.
+            logger.info("Installing the TinyASR pack for %s", required.language)
+            self._tinyasr_install_language = required.language
+            self._set_overlay_status(f"{tinyasr_language_badge(required.language)} · 0%")
+            try:
+                self._ensure_tinyasr_model(required.language)
+            finally:
+                self._tinyasr_install_language = None
+                self._set_overlay_status("")
+            text, language_used, download = self.whisper_worker.transcribe_detailed(
+                wav_path, language, initial_prompt, hotwords=hotwords)
+        if download:
+            # Auto heard a language whose pack is missing. This transcript is
+            # already in hand, so the pack is fetched in the background.
+            self._install_detected_pack(download)
+        return text, language_used
+
+    def _install_detected_pack(self, language):
+        """Fetch a detected language's pack without delaying the transcript."""
+        with self._install_lock:
+            if language in self._installing:
+                return
+            self._installing.add(language)
+
+        def install():
+            try:
+                logger.info("Installing the detected TinyASR pack for %s", language)
+                self._tinyasr_install_language = language
+                self._set_overlay_status(f"{tinyasr_language_badge(language)} · 0%")
+                self._ensure_tinyasr_model(language)
+            except Exception as error:
+                logger.warning("Could not install the %s TinyASR pack: %s", language, error)
+            finally:
+                self._tinyasr_install_language = None
+                self._set_overlay_status("")
+                with self._install_lock:
+                    self._installing.discard(language)
+
+        threading.Thread(target=install, daemon=True,
+                         name=f"decktation-pack-{language}").start()
 
     def _transcribe_with_worker(self, audio_input, initial_prompt, hotwords):
         """Send one recording to the active resident worker."""
@@ -810,10 +899,10 @@ class WoWVoiceChat:
             self._report_metric("decktation.inference.attempt", **attributes)
             try:
                 if self.model_size == TINYASR_MODEL["id"]:
-                    text = self.whisper_worker.transcribe(
-                        wav_path, self._effective_transcription_language(),
-                        initial_prompt or "", hotwords=hotwords or "",
-                    )
+                    text, language_used = self._tinyasr_transcribe(
+                        wav_path, initial_prompt or "", hotwords or "")
+                    # The overlay and review card can name the language used.
+                    self.last_transcription_language = language_used
                 else:
                     text = self.whisper_worker.transcribe(
                         wav_path, self._effective_transcription_language(), prompt
@@ -956,27 +1045,27 @@ class WoWVoiceChat:
         return self.spoken_punctuation and self._effective_transcription_language() in (None, "en")
 
     def set_transcription_options(self, language=None):
-        """Set the transcription language; TinyASR switches to its matching pack."""
+        """Set the transcription language; TinyASR installs the pack it needs."""
         language = None if language in (None, "", "auto") else language
         if language == self.transcription_language:
             return True
         previous = self.transcription_language
         self.transcription_language = language
-        # Whisper/Parakeet take the language per request; TinyASR bundles one
-        # model per language group, so a change may need a different pack.
-        if self.model_size != TINYASR_MODEL["id"] or self.whisper_model is None:
+        # Whisper/Parakeet take the language per request. The TinyASR worker
+        # resolves packs from the cache lazily, so a change only has to make
+        # sure the pack is installed - the running process stays up.
+        if self.model_size != TINYASR_MODEL["id"] or self.whisper_worker is None:
             return True
-        pack, _url, _sha = tinyasr_pack(self._effective_transcription_language())
-        if self.whisper_model.stem == pack:
-            return True
-        with self.model_lock:
-            self._stop_whisper_worker()
-            self.model_load_error = None
-            if not self._load_model():
-                # Restore dictation with the previous language's pack.
-                self.transcription_language = previous
-                self._load_model()
-                return False
+        effective = self._effective_transcription_language()
+        try:
+            self._ensure_tinyasr_model("en" if effective == AUTO_LANGUAGE else effective)
+        except ModelDownloadCancelled:
+            self.transcription_language = previous
+            return False
+        except Exception as error:
+            self.transcription_language = previous
+            self.model_load_error = str(error)
+            return False
         return True
 
     def set_model_size(self, model_size):
@@ -1049,6 +1138,9 @@ class WoWVoiceChat:
                 "action": "Type into chat" if typing_only else "Send",
                 "manual": self.manual_send, "explicit_channel": explicit,
                 "error": self._injection_error if immediate_failed else "", "sending": False,
+                # Only an engine that picks the language itself fills this in.
+                "language": (tinyasr_language_badge(self.last_transcription_language)
+                             if self.model_size == TINYASR_MODEL["id"] else ""),
             }
             self._publish_pending()
             self._report_metric(

@@ -488,7 +488,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 	const parakeetSelected = modelTypeOf(modelSize) === "parakeet";
 	const tinyasrSelected = modelTypeOf(modelSize) === "tinyasr";
 	const effectiveTranscriptionLanguage = tinyasrSelected
-		? (TINYASR_LANGUAGE_CODES.has(transcriptionLanguage) ? transcriptionLanguage : "en")
+		? (transcriptionLanguage === "auto" ? "auto" : TINYASR_LANGUAGE_CODES.has(transcriptionLanguage) ? transcriptionLanguage : "en")
 		: parakeetSelected ? "auto" : transcriptionLanguage;
 	const [spokenPunctuation, setSpokenPunctuation] = useState<boolean>(false);
 	const [lastTranscription, setLastTranscription] = useState<string>("");
@@ -1060,6 +1060,8 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 									{tinyasrSelected ? (
 										<>
 											<div className={gamepadContextMenuClasses.MenuSectionHeader}>{t("TinyASR languages")}</div>
+											<MenuItem selected={effectiveTranscriptionLanguage === "auto"} onSelected={() => { void chooseLanguage("auto"); }}>{t("Auto Detect")}</MenuItem>
+											<div className={gamepadContextMenuClasses.ContextMenuSeparator} />
 											{TINYASR_LANGUAGE_OPTIONS.map(option => <MenuItem key={String(option.data)} selected={option.data === effectiveTranscriptionLanguage}
 												onSelected={() => { void chooseLanguage(String(option.data)); }}>{languageName(String(option.data), String(option.label))}</MenuItem>)}
 										</>
@@ -1081,7 +1083,7 @@ const DecktationPanel: VFC<{ logic: DecktationLogic }> = ({ logic }) => {
 							);
 							}}>{t("Language")}: {languageName(effectiveTranscriptionLanguage, String(WHISPER_LANGUAGE_OPTIONS.find(option => option.data === effectiveTranscriptionLanguage)?.label || effectiveTranscriptionLanguage))}</ButtonItem>
 							{parakeetSelected && <div style={{ fontSize: "12px" }}>{t("Parakeet automatically detects the spoken language.")}</div>}
-							{tinyasrSelected && <div style={{ fontSize: "12px" }}>{t("TinyASR downloads the model for the selected language. Languages without a pack use English.")}</div>}
+							{tinyasrSelected && <div style={{ fontSize: "12px" }}>{t("TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.")}</div>}
 						</div></PanelSectionRow>
 						<PanelSectionRow><div>{t("Binding")}: <strong>{buttons.join(' + ')}</strong></div></PanelSectionRow>
 						<PanelSectionRow><ButtonItem layout="below" disabled={!enabled || isToggling || !controllerReady || recording || !!pendingDraft || testPhase !== "idle"} onClick={beginCapture}>{t("Change binding")}</ButtonItem></PanelSectionRow>

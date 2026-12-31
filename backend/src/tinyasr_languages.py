@@ -141,3 +141,45 @@ def tinyasr_pack(language):
 def effective_language(language):
     """The TinyASR language actually used: the request if a pack exists, else English."""
     return language if language in TINYASR_LANGUAGE_PACK else "en"
+
+AUTO_LANGUAGE = "auto"
+LID_ASSET = "tinylid.bin"
+# Which language detector the worker builds (see language_detection).
+LID_DETECTOR = "tinylid"
+
+
+class LanguagePackRequired(RuntimeError):
+    """A language pack has to be installed before that language can be transcribed.
+
+    Raised by the TinyASR worker and carried over its loopback HTTP contract
+    (status 409, ``code: "pack-required"``) so the backend can install the pack
+    instead of failing the recording.
+    """
+
+    code = "pack-required"
+
+    def __init__(self, language):
+        super().__init__(f"TinyASR language pack is not installed: {language}")
+        self.language = language
+
+
+def tinyasr_candidates():
+    """Every language TinyASR can serve, as tinylid's comma-separated candidate list."""
+    return ",".join(sorted(TINYASR_LANGUAGE_PACK))
+
+
+def tinyasr_language_badge(language):
+    """Short overlay label for a language code: ``en`` -> ``EN``, ``fr`` -> ``FR``."""
+    return (language or "").strip().upper()
+
+
+def tinyasr_language_from_code(code):
+    """Map a tinylid code (``"uk"``, ``"uz-Cyrl"``, ``"ku-Sorani"``) to a pack language.
+
+    tinylid names script and dialect variants with a subtag; the pack table keys
+    them by base code, so anything before the first hyphen is the lookup key.
+    """
+    if not code:
+        return None
+    base = code.split("-", 1)[0].lower()
+    return base if base in TINYASR_LANGUAGE_PACK else None

@@ -9,8 +9,11 @@ import socket
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.request
 import uuid
+
+from tinyasr_languages import LanguagePackRequired
 
 logger = logging.getLogger(__name__)
 
@@ -30,10 +33,14 @@ def parakeet_command(interpreter, script, model, port):
             '--model', str(model), '--host', '127.0.0.1', '--port', str(port)]
 
 
-def tinyasr_command(interpreter, script, model, native_lib, vad, para, port):
-    return ['/usr/bin/python3', str(Path(__file__).resolve()), str(interpreter), str(script),
-            '--model', str(model), '--lib', str(native_lib), '--vad', str(vad),
-            '--para', str(para), '--host', '127.0.0.1', '--port', str(port)]
+def tinyasr_command(interpreter, script, cache, native_lib, vad, para, lid, detector, language, port):
+    command = ['/usr/bin/python3', str(Path(__file__).resolve()), str(interpreter), str(script),
+               '--cache', str(cache), '--lib', str(native_lib), '--vad', str(vad),
+               '--para', str(para), '--detector', str(detector), '--language', str(language),
+               '--host', '127.0.0.1', '--port', str(port)]
+    if lid is not None:
+        command.extend(['--lid', str(lid)])
+    return command
 
 
 class ResidentWhisper:
@@ -83,6 +90,16 @@ class ResidentWhisper:
         return self.log_path.read_text(errors='replace')[-2000:]
 
     def transcribe(self, wav_path, language, prompt, *, hotwords=None):
+        return self.transcribe_detailed(wav_path, language, prompt, hotwords=hotwords)[0]
+
+    def transcribe_detailed(self, wav_path, language, prompt, *, hotwords=None):
+        """Return (text, language the worker used, pack to install), or raise.
+
+        The language is only reported by engines that choose one themselves
+        (TinyASR with Auto); for the others it is None. ``pack to install`` names
+        a detected language whose pack is missing, so the host can fetch it for
+        the next recording.
+        """
         if self.process.poll() is not None:
             raise RuntimeError(f'Resident {self.device} worker died: ' + self._tail())
         # Send every mutable decoding option on every request, including empty
@@ -108,11 +125,26 @@ class ResidentWhisper:
         body.extend(f'\r\n--{boundary}--\r\n'.encode())
         request = urllib.request.Request(self.url + '/inference', data=bytes(body),
                     headers={'Content-Type': f'multipart/form-data; boundary={boundary}'})
-        with self.http.open(request, timeout=90) as response:
-            result = json.loads(response.read())
+        try:
+            with self.http.open(request, timeout=90) as response:
+                result = json.loads(response.read())
+        except urllib.error.HTTPError as error:
+            payload = {}
+            try:
+                payload = json.loads(error.read())
+            except ValueError:
+                payload = {}
+            # The worker wants a language pack installed before it can answer.
+            if error.code == 409 and payload.get('code') == 'pack-required' and payload.get('language'):
+                raise LanguagePackRequired(payload['language']) from error
+            raise RuntimeError(f'Resident {self.device} worker rejected the request: {error.code}') from error
         if not isinstance(result.get('text'), str):
             raise RuntimeError('Invalid resident transcript response')
-        return result['text']
+        used = result.get('language')
+        download = result.get('download')
+        return (result['text'],
+                used if isinstance(used, str) and used else None,
+                download if isinstance(download, str) and download else None)
 
     def close(self):
         if self.process is not None:

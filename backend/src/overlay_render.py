@@ -83,6 +83,10 @@ def draw_review(ctx, width, height, state, now=None):
     destination.set_height(-1)
     destination.set_ellipsize(Pango.EllipsizeMode.END)
     paint_text(ctx, destination, 402, 25, (0.70, 0.75, 0.81))
+    language = state.get('language', '')
+    if language:
+        # The language the engine picked, right-aligned under the destination.
+        paint_text(ctx, layout_text(ctx, language, 13, 170), 402, 45, (0.58, 0.64, 0.72))
     paint_text(ctx, body, 28, 66)
     if note_layout:
         paint_text(ctx, note_layout, 28, 66 + body_height + 14, (0.95, 0.70, 0.48) if error else (0.72, 0.77, 0.82))
@@ -121,11 +125,12 @@ def draw_result(ctx, width, height, message):
     ctx.restore()
 
 
-def draw_recording(ctx, mode="compact", phase=0, label="Transcribing..."):
+def draw_recording(ctx, mode="compact", phase=0, label="Transcribing...", status=""):
     """Draw the native 184 × 40 pill, shared with website animation exports.
 
     The Gamescope caller scales this by 2, producing the 368 × 80 indicator.
     Phase is elapsed time in seconds; nine bars follow the live sine waveform.
+    ``status`` is an optional muted detail line (language in use, download).
     """
     rounded(ctx, 0.5, 0.5, 183, 39, 20)
     ctx.set_source_rgba(0.12, 0.13, 0.16, 0.78)
@@ -142,8 +147,19 @@ def draw_recording(ctx, mode="compact", phase=0, label="Transcribing..."):
         layout.set_ellipsize(Pango.EllipsizeMode.END)
         layout.set_alignment(Pango.Alignment.CENTER)
         _, text_height = layout.get_pixel_size()
-        ctx.move_to(12, (40 - text_height) / 2)
+        ctx.move_to(12, 7 if status else (40 - text_height) / 2)
         PangoCairo.show_layout(ctx, layout)
+        if status:
+            ctx.set_source_rgb(0.72, 0.77, 0.86)
+            detail = PangoCairo.create_layout(ctx)
+            detail.set_font_description(Pango.FontDescription("Sans 9px"))
+            detail.set_text(status, -1)
+            detail.set_width(160 * Pango.SCALE)
+            detail.set_ellipsize(Pango.EllipsizeMode.END)
+            detail.set_alignment(Pango.Alignment.CENTER)
+            _, detail_height = detail.get_pixel_size()
+            ctx.move_to(12, 34 - detail_height)
+            PangoCairo.show_layout(ctx, detail)
     else:
         ctx.arc(22, 20, 4, 0, math.tau)
         ctx.set_source_rgb(0.98, 0.35, 0.45)

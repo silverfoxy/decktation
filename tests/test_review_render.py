@@ -72,3 +72,15 @@ def test_recording_wave_moves_but_transcribing_pill_is_static():
     # Rounded corners stay transparent while the pill interior is painted.
     assert recording[3] == 0
     assert recording[(20 * 184 + 22) * 4 + 3] > 0
+
+
+def test_language_hint_renders_with_the_card():
+    """A detected language is drawn as a muted hint under the destination."""
+    _, ctx = canvas()
+    assert draw_review(ctx, 1280, 800, {'text': 'Bonjour', 'destination': 'Party', 'language': 'FR'})
+
+
+def test_recording_pill_shows_a_status_line():
+    _, ctx = canvas()
+    from overlay_render import draw_recording
+    draw_recording(ctx, "transcribing", 0.5, "Transcribing...", "fr · 42%")

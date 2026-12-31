@@ -15,7 +15,8 @@ cp src/runtime_proxy.py src/runtime_worker.py src/resident_whisper.py src/audio_
     src/haptic_feedback.py src/recording_volume.py src/status_hook.py src/xtest_keyboard.py \
     src/deck_hid.py src/gamepad_evdev.py src/gamepad_sdl.py src/controller_output.py src/controller_sdl_diagnostics.py src/legion_go.py src/legion_go_s.py src/controller_profiles.py src/telemetry.py src/convert_wow_context.py \
     src/recording_overlay.py src/recording_overlay_manager.py src/overlay_render.py src/review_gesture.py \
-    src/parakeet_server.py src/tinyasr_server.py src/tinyasr_languages.py out/
+    src/parakeet_server.py src/tinyasr_server.py src/tinyasr_languages.py \
+    src/language_detection.py src/tinylid_detector.py out/
 
 # Omit installation-time tools, tests, and caches from the bundled Python
 # runtime. Inference itself is provided by whisper.cpp.
@@ -55,7 +56,7 @@ for soname in libggml.so.0 libggml-base.so.0 libggml-cpu.so.0; do
 done
 cp /transcribe.cpp/LICENSE out/licenses/transcribe.cpp-MIT.txt
 cp /tinyasr-lib.so out/lib/libtinyasr.so
-cp /tinyasr-assets/silero_vad.onnx /tinyasr-assets/tinypar.tpar out/lib/
+cp /tinyasr-assets/silero_vad.onnx /tinyasr-assets/tinypar.tpar /tinyasr-assets/tinylid.bin out/lib/
 cp /tinyasr-src/LICENSE out/licenses/tinyasr-Apache-2.0.txt
 cp tinyasr-NOTICES.txt out/licenses/
 cp /usr/bin/xclip out/

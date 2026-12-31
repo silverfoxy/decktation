@@ -301,5 +301,5 @@
   "Multilingual": "多言語",
   "TinyASR languages": "TinyASR の言語",
   "TinyASR runs locally on the CPU and downloads a model for the selected language.": "TinyASR はローカルの CPU で動作し、選択した言語のモデルをダウンロードします。",
-  "TinyASR downloads the model for the selected language. Languages without a pack use English.": "TinyASR は選択した言語のモデルをダウンロードします。パックがない言語は英語を使用します。"
+  "TinyASR downloads the model for the selected language and falls back to English for languages without a pack. Auto Detect picks the language from what you say and downloads its pack when needed.": "TinyASR は選択した言語のモデルをダウンロードし、パックのない言語では英語を使います。自動検出は話した内容から言語を選び、必要ならそのパックをダウンロードします。"
 }

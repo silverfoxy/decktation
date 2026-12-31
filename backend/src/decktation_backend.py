@@ -233,6 +233,15 @@ def _normalize_transcription_language(language):
     return language
 
 
+def _profile_editor_language(model_size, language):
+    """The language a game profile should show for the active backend."""
+    if model_size.startswith("parakeet-"):
+        return "auto"
+    if model_size == TINYASR_MODEL_ID:
+        return language if language == "auto" else effective_language(language)
+    return language
+
+
 def _normalize_model_size(model_size):
     model_size = (model_size or "base").strip().lower()
     if model_size not in SUPPORTED_WHISPER_MODEL_SIZES:
@@ -423,6 +432,16 @@ class Plugin:
     review_context_time = 0
     review_closed_at = 0
     review_armed_id = None
+
+    @staticmethod
+    def _overlay_status(text):
+        """Show a detail line under the recording indicator, if the overlay is up."""
+        if not Plugin.recording_overlay:
+            return
+        try:
+            Plugin.recording_overlay.set_status(text)
+        except Exception as exc:
+            logger.debug("Could not update overlay status: %s", exc)
 
     @staticmethod
     def _pending_changed(draft):
@@ -917,6 +936,7 @@ class Plugin:
                 confirm_delay=2.0 if confirm_mode else 0,
                 review_mode=saved_config.get("sendingMode") == "review",
                 pending_callback=Plugin._pending_changed,
+                overlay_status=Plugin._overlay_status,
                 manual_send=manual_send,
                 type_as_keys=saved_config.get("typeAsKeys", False) is True,
                 text_insertion_mode=saved_config["textInsertionMode"],
@@ -1533,11 +1553,11 @@ class Plugin:
             return {"success": False, "error": str(e)}
 
     async def set_transcription_options(self, language: str = "auto", translateToEnglish: bool = False):
-        """Set the transcription language; TinyASR reloads its per-language pack."""
+        """Set the transcription language; TinyASR installs its per-language pack."""
         with Plugin.controller_lock:
             service = Plugin.voice_service
-            # Only TinyASR restarts its worker on a language change (Whisper and
-            # Parakeet take the language per request), so only guard that case.
+            # A TinyASR language change may download a pack, so only that case is
+            # guarded against interrupting an in-flight dictation.
             if (service and getattr(service, "model_size", None) == TINYASR_MODEL_ID
                     and (getattr(service, "is_recording", False) is True
                          or getattr(service, "is_transcribing", False) is True)):
@@ -1717,10 +1737,7 @@ class Plugin:
         with open(PRESETS_FILE) as source:
             builtin_profiles = json.load(source)
         return {"success": True, "can_delete": game not in builtin_profiles,
-                "transcription_language": ("auto" if config["modelSize"].startswith("parakeet-")
-                                           else effective_language(config["transcriptionLanguage"])
-                                           if config["modelSize"] == TINYASR_MODEL_ID
-                                           else config["transcriptionLanguage"]),
+                "transcription_language": _profile_editor_language(config["modelSize"], config["transcriptionLanguage"]),
                 "profile": {
             "hotwords": profile.get("hotwords", []),
             "channels": profile.get("channels", {}),
