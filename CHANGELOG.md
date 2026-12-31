@@ -7,22 +7,16 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-31
+
 ### Added
 
-- TinyASR can work out the spoken language on its own. Choose **Auto Detect** and
-  tinylid picks the language from what you said, then transcribes with that
-  language's pack; English is installed as the fallback. The detected language
-  and any pack download are shown under the recording indicator and on the
-  review card. Detection is optional and separate from transcription, so another
-  detector can replace tinylid later.
-- A language detected mid-dictation is never in the way of the recording: if its
-  pack is not installed, the recording is transcribed with English as usual and
-  the pack is fetched in the background for the next one.
-
-### Fixed
-
-- A failing language detection no longer costs a recording; it falls back to
-  English and says so in the log.
+- TinyASR can detect the spoken language locally. In **Advanced settings → Model**,
+  select **TinyASR**, then choose **Auto Detect** in the language menu.
+- If the detected language pack is missing, TinyASR tries the English fallback
+  for the current recording while downloading the pack for future recordings.
+  The recording indicator can show download progress, and the review card shows
+  the language code used for transcription.
 
 ## [0.5.0] - 2026-12-30
 
@@ -586,7 +580,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - Initial packaged release of Decktation for Decky Loader.
 
-[Unreleased]: https://github.com/silverfoxy/decktation/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/silverfoxy/decktation/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/silverfoxy/decktation/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/silverfoxy/decktation/compare/v0.4.0...v0.5.0
 [0.3.31]: https://github.com/silverfoxy/decktation/compare/v0.3.30...v0.3.31
 [0.3.26]: https://github.com/silverfoxy/decktation/compare/v0.3.25...v0.3.26
