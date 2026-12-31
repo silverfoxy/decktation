@@ -168,6 +168,11 @@ def tinyasr_candidates():
     return ",".join(sorted(TINYASR_LANGUAGE_PACK))
 
 
+def tinyasr_language_badge(language):
+    """Short overlay label for a language code: ``en`` -> ``EN``, ``fr`` -> ``FR``."""
+    return (language or "").strip().upper()
+
+
 def tinyasr_language_from_code(code):
     """Map a tinylid code (``"uk"``, ``"uz-Cyrl"``, ``"ku-Sorani"``) to a pack language.
 

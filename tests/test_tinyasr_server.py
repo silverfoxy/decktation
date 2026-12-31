@@ -14,7 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend" / "src"))
 from tinyasr_languages import (LanguagePackRequired, tinyasr_candidates,
-                               tinyasr_language_from_code)
+                               tinyasr_language_badge, tinyasr_language_from_code)
 from tinyasr_server import TinyASREngine, make_server
 
 
@@ -135,6 +135,7 @@ def test_language_codes_map_back_and_candidates_cover_every_pack():
     assert tinyasr_language_from_code("UK") == "uk"
     assert tinyasr_language_from_code("") is None
     assert tinyasr_language_from_code("xx") is None
+    assert tinyasr_language_badge("fr") == "FR" and tinyasr_language_badge(None) == ""
     candidates = tinyasr_candidates().split(",")
     assert candidates == sorted(candidates) and "en" in candidates and "ru" in candidates
 

@@ -33,8 +33,9 @@ from controller_output import capture_output, open_output, press_a, press_b, Con
 from audio_runtime import ensure_audio_environment
 from clipboard_injection import temporary_clipboard
 from resident_whisper import ResidentWhisper, parakeet_command, tinyasr_command
-from tinyasr_languages import (AUTO_LANGUAGE, LID_ASSET, LID_DETECTOR, LanguagePackRequired, tinyasr_pack,
-                               TINYASR_LANGUAGE_PACK, TINYASR_MODEL_ID)
+from tinyasr_languages import (AUTO_LANGUAGE, LID_ASSET, LID_DETECTOR, LanguagePackRequired,
+                               tinyasr_language_badge, tinyasr_pack, TINYASR_LANGUAGE_PACK,
+                               TINYASR_MODEL_ID)
 from xtest_keyboard import prepare_xtest_keyboard, XTestKeyboardError
 
 
@@ -562,7 +563,7 @@ class WoWVoiceChat:
         if self._tinyasr_install_language:
             # A detected language is being installed mid-dictation; say so.
             percent = int(received * 100 / total) if total else 0
-            self._set_overlay_status(f"{self._tinyasr_install_language} · {percent}%")
+            self._set_overlay_status(f"{tinyasr_language_badge(self._tinyasr_install_language)} · {percent}%")
 
     def model_download_status(self):
         progress = self.model_download
@@ -842,7 +843,7 @@ class WoWVoiceChat:
             # panel and the overlay both show the download) and repeat the request.
             logger.info("Installing the TinyASR pack for %s", required.language)
             self._tinyasr_install_language = required.language
-            self._set_overlay_status(f"{required.language} · 0%")
+            self._set_overlay_status(f"{tinyasr_language_badge(required.language)} · 0%")
             try:
                 self._ensure_tinyasr_model(required.language)
             finally:
@@ -1105,7 +1106,7 @@ class WoWVoiceChat:
                 "manual": self.manual_send, "explicit_channel": explicit,
                 "error": self._injection_error if immediate_failed else "", "sending": False,
                 # Only an engine that picks the language itself fills this in.
-                "language": ((self.last_transcription_language or "").upper()
+                "language": (tinyasr_language_badge(self.last_transcription_language)
                              if self.model_size == TINYASR_MODEL["id"] else ""),
             }
             self._publish_pending()

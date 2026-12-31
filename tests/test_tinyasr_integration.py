@@ -269,6 +269,6 @@ def test_tinyasr_auto_installs_the_detected_language_pack(monkeypatch):
     assert attempts == ["auto", "auto"]
     assert service.last_transcription_language == "fr"
     # The overlay is told, then cleared.
-    assert statuses[0] == "fr · 0%"
+    assert statuses[0] == "FR · 0%"
     assert statuses[-1] == ""
     assert service.pending_draft is None or service.pending_draft.get("language") == "FR"
