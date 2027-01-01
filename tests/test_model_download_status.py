@@ -252,7 +252,7 @@ def test_controller_release_stops_existing_recording_even_if_model_becomes_busy(
         if ticks == 1:
             assert voice.is_recording
             voice.start_recording.assert_called_once_with(
-                controller_source={'path': '/dev/hidraw3', 'kind': 'steam_deck'})
+                controller_source={'path': '/dev/hidraw3', 'kind': 'steam_deck'}, live_preview=True)
             plugin.model_operations = 1
             state.write_text("0")
         else:

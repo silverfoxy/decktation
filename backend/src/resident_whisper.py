@@ -1,5 +1,9 @@
 """One local whisper.cpp worker per loaded model, with bounded lifecycle."""
 import ctypes
+import http.client
+import queue
+import threading
+from urllib.parse import urlsplit
 import json
 import logging
 import os
@@ -41,6 +45,67 @@ def tinyasr_command(interpreter, script, cache, native_lib, vad, para, lid, dete
     if lid is not None:
         command.extend(['--lid', str(lid)])
     return command
+
+
+class LivePreview:
+    """Best-effort audio tee; only this background thread does network I/O."""
+
+    def __init__(self, url, language, prepare, publish):
+        self.url = urlsplit(url)
+        self.language = language
+        self.prepare = prepare
+        self.publish = publish
+        self.audio = queue.Queue(maxsize=64)
+        self.stopped = threading.Event()
+        self._publish_lock = threading.Lock()
+        self._closed = False
+        self.thread = threading.Thread(target=self._run, name="tinyasr-preview", daemon=True)
+
+    def offer(self, audio):
+        if not self.stopped.is_set():
+            try:
+                self.audio.put_nowait(audio)
+            except queue.Full:
+                # A discontinuous preview is worse than the plain indicator.
+                self.stopped.set()
+
+    def close(self):
+        self.stopped.set()
+        with self._publish_lock:
+            if self._closed:
+                return
+            self._closed = True
+            self._publish("", "")
+
+    def _publish(self, confirmed, partial):
+        try:
+            self.publish(confirmed, partial)
+        except Exception:
+            logger.debug("TinyASR preview overlay unavailable")
+
+    def _run(self):
+        connection = http.client.HTTPConnection(self.url.hostname, self.url.port, timeout=2)
+        try:
+            while not self.stopped.is_set():
+                body = self.prepare(self.audio, self.stopped)
+                if not body or self.stopped.is_set():
+                    continue
+                connection.request("POST", "/preview", body, {"X-Language": self.language})
+                response = connection.getresponse()
+                if response.status != 200:
+                    return
+                update = json.loads(response.read(8192))
+                with self._publish_lock:
+                    if not self.stopped.is_set():
+                        self._publish(update["confirmed"], update["partial"])
+        except Exception:
+            logger.debug("TinyASR preview unavailable")
+        finally:
+            self.stopped.set()
+            connection.close()
+            with self._publish_lock:
+                if not self._closed:
+                    self._publish("", "")
 
 
 class ResidentWhisper:

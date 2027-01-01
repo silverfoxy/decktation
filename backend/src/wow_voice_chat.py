@@ -32,7 +32,7 @@ from copy import deepcopy
 from controller_output import capture_output, open_output, press_a, press_b, ControllerOutputError
 from audio_runtime import ensure_audio_environment
 from clipboard_injection import temporary_clipboard
-from resident_whisper import ResidentWhisper, parakeet_command, tinyasr_command
+from resident_whisper import LivePreview, ResidentWhisper, parakeet_command, tinyasr_command
 from tinyasr_languages import (AUTO_LANGUAGE, LID_ASSET, LID_DETECTOR, LanguagePackRequired,
                                tinyasr_language_badge, tinyasr_pack, TINYASR_LANGUAGE_PACK,
                                TINYASR_MODEL_ID)
@@ -313,7 +313,7 @@ class WoWVoiceChat:
     def type_as_keys(self, enabled):
         self.text_insertion_mode = "ydotool" if enabled else "paste"
 
-    def __init__(self, context_file="wow_context.json", sample_rate=44100, default_channel="say", lazy_load=False, test_mode=False, test_audio_file=None, preset=None, confirm_delay=0, manual_send=False, transcription_language=None, model_size="base", diagnostic_reporter=None, remember_last_channel=False, last_channel=None, channel_rememberer=None, recording_state_callback=None, review_mode=False, pending_callback=None, metric_reporter=None, spoken_punctuation=False, type_as_keys=False, text_insertion_mode=None, keyboard_backend="ydotool", overlay_status=None):
+    def __init__(self, context_file="wow_context.json", sample_rate=44100, default_channel="say", lazy_load=False, test_mode=False, test_audio_file=None, preset=None, confirm_delay=0, manual_send=False, transcription_language=None, model_size="base", diagnostic_reporter=None, remember_last_channel=False, last_channel=None, channel_rememberer=None, recording_state_callback=None, review_mode=False, pending_callback=None, metric_reporter=None, spoken_punctuation=False, type_as_keys=False, text_insertion_mode=None, keyboard_backend="ydotool", overlay_status=None, overlay_preview=None):
         self.preset = preset or {}
         self.diagnostic_reporter = diagnostic_reporter
         self.metric_reporter = metric_reporter
@@ -325,6 +325,8 @@ class WoWVoiceChat:
         self.review_mode = review_mode
         self.pending_callback = pending_callback
         self.overlay_status = overlay_status
+        self.overlay_preview = overlay_preview
+        self._live_preview = None
         # Language the active worker last reported (TinyASR Auto detection).
         self.last_transcription_language = None
         self._tinyasr_install_language = None
@@ -1292,7 +1294,43 @@ class WoWVoiceChat:
         """Callback for audio recording"""
         if status:
             print(f"Audio status: {status}")
-        self.audio_queue.put(indata.copy())
+        audio = indata.copy()
+        self.audio_queue.put(audio)
+        preview = self._live_preview
+        if preview is not None:
+            preview.offer(audio)
+
+    def _start_live_preview(self, enabled):
+        worker = self.whisper_worker
+        if not (enabled and self.overlay_preview and worker and self.model_size == TINYASR_MODEL["id"]):
+            return
+        if self._live_preview is not None and self._live_preview.thread.is_alive():
+            return
+        source_rate = self.sample_rate
+
+        def prepare(audio, stopped):
+            blocks = []
+            frames = 0
+            while frames < source_rate // 4 and not stopped.is_set():
+                try:
+                    block = audio.get(timeout=0.1)
+                except queue.Empty:
+                    continue
+                blocks.append(block)
+                frames += len(block)
+            if stopped.is_set():
+                return b""
+            pcm = self._prepare_audio(np.concatenate(blocks), source_rate)
+            # The loopback protocol accepts at most one second per request.
+            return pcm[:16000].astype("<f4", copy=False).tobytes()
+
+        self._live_preview = LivePreview(worker.url, self._effective_transcription_language(),
+                                         prepare, self.overlay_preview)
+        self._live_preview.thread.start()
+
+    def _stop_live_preview(self):
+        if self._live_preview is not None:
+            self._live_preview.close()
 
     def _input_stream_settings(self):
         """Choose a supported input format, preferring mono when available."""
@@ -1661,7 +1699,7 @@ class WoWVoiceChat:
         except KeyboardInterrupt:
             print("\nStopping service...")
 
-    def start_recording(self, controller_source=None):
+    def start_recording(self, controller_source=None, *, live_preview=False):
         """Start recording audio (for push-to-talk)"""
         with self.recording_lock:
             if self._closing.is_set():
@@ -1683,8 +1721,13 @@ class WoWVoiceChat:
 
             stream = self._open_input_stream()
             try:
+                try:
+                    self._start_live_preview(live_preview)
+                except Exception:
+                    logger.debug("Could not start TinyASR preview", exc_info=True)
                 stream.start()
             except Exception:
+                self._stop_live_preview()
                 stream.close()
                 raise
             self.recording_stream = stream
@@ -1701,6 +1744,7 @@ class WoWVoiceChat:
             completion_state = "transcribed"
             try:
                 self.is_recording = False
+                self._stop_live_preview()
                 with self._pending_lock:
                     generation = self._draft_generation
 
@@ -1770,6 +1814,7 @@ class WoWVoiceChat:
         with self.recording_lock:
             was_recording = self.is_recording
             self.is_recording = False
+            self._stop_live_preview()
             if was_recording:
                 self._recording_transition("aborted")
 

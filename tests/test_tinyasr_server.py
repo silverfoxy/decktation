@@ -119,12 +119,23 @@ def test_native_jfk_smoke():
         if not path.is_file():
             pytest.skip(f"jfk smoke fixtures are incomplete under {root}")
     import subprocess
-    command = [sys.executable, "-c", "import numpy as np; from tinyasr_server import TinyASREngine; "
-               "from pathlib import Path; import sys; r=Path(sys.argv[1]); "
-               "e=TinyASREngine(r/'models',r/'libtinyasr.so',"
-               "r/'models/silero_vad.onnx',r/'models/tinypar.tpar'); "
-               "print(e.transcribe(np.fromfile(r/'jfk.f32le',dtype='<f4'), hotwords='country', prompt='public speech')); e.close()", str(root)]
-    assert all(p.is_file() for p in (lib, model, vad, para, clip))
+    command = [sys.executable, "-c", """
+import sys
+from pathlib import Path
+import numpy as np
+from tinyasr_server import TinyASREngine
+
+cache, lib, vad, para, clip = map(Path, sys.argv[1:])
+pcm = np.fromfile(clip, dtype='<f4')
+with TinyASREngine(cache, lib, vad, para) as engine:
+    preview = engine.open_preview('en')
+    try:
+        updates = [preview.push(pcm[i:i+4000].tobytes()) for i in range(0, len(pcm), 4000)]
+        assert any(update['confirmed'] or update['partial'] for update in updates)
+    finally:
+        preview.close()
+    print(engine.transcribe(pcm, language='en', hotwords='country', prompt='public speech'))
+""", str(model.parent), str(lib), str(vad), str(para), str(clip)]
     result = subprocess.run(command, check=True, capture_output=True, text=True,
                             env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "backend/src")})
     assert "country" in result.stdout.lower(), result.stdout

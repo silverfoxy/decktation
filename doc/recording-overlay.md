@@ -1,17 +1,25 @@
 # Gaming Mode recording indicator
 
-The **Recording cue** setting selects the short Steam toast, a Gamescope overlay,
-or no recording cue. Transcription review remains available in all three modes and uses its own
-persistent overlay card, independent of the recording cue. If the card cannot
-start, a toast directs the user to the full draft in Decktation. Existing `showNotifications` preferences migrate to **Toast** when
-enabled and **None** when disabled.
+The **Recording cue** setting selects a Gamescope overlay or no recording cue.
+Transcription review remains available either way and uses its own persistent
+overlay card, independent of the recording cue. If the card cannot start, a
+toast directs the user to the full draft in Decktation.
 
 The backend starts a separate `/usr/bin/python3` process as the `deck` user on the
 first recording. It finds Gamescope's main Xwayland display through
 `GAMESCOPE_XWAYLAND_SERVER_ID = 0`, sets `GAMESCOPE_EXTERNAL_OVERLAY = 1` on an
 RGBA GTK 3 window, and gives that window an empty input region. The window never
-requests focus. The full-display surface is transparent; only a 368 × 80 pixel
-pill is drawn near the bottom center. Nine bars animate at 20 frames per second.
+requests focus. A 368 × 80 pixel pill is drawn near the bottom center of the
+transparent full-display surface. Nine bars animate at 20 frames per second.
+
+With TinyASR selected, a live transcript can appear above the pill while
+push-to-talk is held. Confirmed words are brighter than the provisional text,
+which can change. Auto language uses about two seconds of audio before opening
+the live session. If preview is unavailable, recording continues with the
+normal pill. On release, the preview disappears and the normal file
+transcription runs over the entire recording; only that result can be reviewed
+or sent.
+
 A JSON state file switches the indicator between recording, transcribing,
 review, countdown, a brief result, and hidden without relaunching it. Review
 uses shared Cairo/Pango drawing for readable Unicode text; the child reports

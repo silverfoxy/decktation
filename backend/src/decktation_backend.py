@@ -790,7 +790,8 @@ class Plugin:
                                     Plugin._start_dictation_trace()
                                     try:
                                         Plugin.voice_service.start_recording(
-                                            controller_source=read_json(HAPTIC_SOURCE_FILE))
+                                            controller_source=read_json(HAPTIC_SOURCE_FILE),
+                                            live_preview=_read_button_config()["recordingIndicator"] == "overlay")
                                         Plugin.recording_start_count += 1
                                         if Plugin.recording_overlay and _read_button_config()["recordingIndicator"] == "overlay":
                                             Plugin.recording_overlay.show("compact")
@@ -937,6 +938,7 @@ class Plugin:
                 review_mode=saved_config.get("sendingMode") == "review",
                 pending_callback=Plugin._pending_changed,
                 overlay_status=Plugin._overlay_status,
+                overlay_preview=Plugin._overlay_live_preview,
                 manual_send=manual_send,
                 type_as_keys=saved_config.get("typeAsKeys", False) is True,
                 text_insertion_mode=saved_config["textInsertionMode"],
@@ -1096,6 +1098,14 @@ class Plugin:
         except Exception as e:
             logger.error(f"Error getting button config: {traceback.format_exc()}")
             return {"success": False, "error": str(e)}
+
+    @staticmethod
+    def _overlay_live_preview(confirmed, partial):
+        if Plugin.recording_overlay:
+            try:
+                Plugin.recording_overlay.set_live_preview(confirmed, partial)
+            except Exception:
+                logger.debug("Could not update live preview")
 
     async def set_share_diagnostics(self, enabled: bool):
         """Persist and immediately apply anonymous diagnostics consent."""
@@ -1901,7 +1911,8 @@ class Plugin:
                     Plugin.haptic_feedback.begin_session(RECENT_SOURCE_FILE, max_age=10)
                 Plugin._start_dictation_trace()
                 try:
-                    Plugin.voice_service.start_recording()
+                    Plugin.voice_service.start_recording(
+                        live_preview=_read_button_config()["recordingIndicator"] == "overlay")
                     if Plugin.recording_overlay and _read_button_config()["recordingIndicator"] == "overlay":
                         Plugin.recording_overlay.show("compact")
                 except Exception as e:

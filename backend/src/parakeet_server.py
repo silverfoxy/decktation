@@ -97,10 +97,12 @@ class ParakeetEngine:
         return self._session.run(pcm).text
 
 
-def make_server(engine, host, port, *, context_fields=False):
+def make_server(engine, host, port, *, context_fields=False, live_preview=False):
     if host != "127.0.0.1":
         raise ValueError("parakeet_server binds 127.0.0.1 only")
     engine_lock = threading.Lock()  # one native session; never run it on two threads
+
+    preview_slot = threading.Lock()
 
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -122,7 +124,62 @@ def make_server(engine, host, port, *, context_fields=False):
             else:
                 self._reply(404, {"error": "not found"})
 
+        preview = None
+
+        def finish(self):
+            try:
+                if self.preview is not None:
+                    try:
+                        with engine_lock:
+                            self.preview.close()
+                    finally:
+                        preview_slot.release()
+            finally:
+                super().finish()
+
+        def _preview(self):
+            # Keep exactly one optional session. Its lifetime is the connection,
+            # including when the client vanishes or stops sending chunks.
+            self.connection.settimeout(5)
+            try:
+                language = self.headers.get("X-Language")
+                if not language or self.headers.get("Origin"):
+                    raise ValueError("not a resident preview client")
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= TARGET_RATE * 4 or length % 4:
+                    raise ValueError("invalid preview chunk size")
+                body = self.rfile.read(length)
+                if len(body) != length:
+                    raise ValueError("incomplete preview chunk")
+            except (OSError, ValueError):
+                self.close_connection = True
+                self._reply(400, {"error": "invalid preview audio"})
+                return
+            try:
+                if not engine_lock.acquire(blocking=False):
+                    raise RuntimeError("inference busy")
+                try:
+                    if self.preview is None:
+                        if not preview_slot.acquire(blocking=False):
+                            raise RuntimeError("preview busy")
+                        try:
+                            self.preview = engine.open_preview(language)
+                        except BaseException:
+                            preview_slot.release()
+                            raise
+                    result = self.preview.push(body)
+                finally:
+                    engine_lock.release()
+            except Exception:
+                self.close_connection = True
+                self._reply(503, {"error": "preview unavailable"})
+                return
+            self._reply(200, result)
+
         def do_POST(self):
+            if live_preview and self.path == "/preview":
+                self._preview()
+                return
             if self.path != "/inference":
                 self._reply(404, {"error": "not found"})
                 return

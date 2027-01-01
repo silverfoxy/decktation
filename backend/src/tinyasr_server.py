@@ -1,4 +1,4 @@
-"""Loopback-only TinyASR worker using the native file-recognition C API.
+"""Loopback-only TinyASR worker using the native file and live session APIs.
 
 The transcription engine knows nothing about how the spoken language is chosen:
 an optional detector (see language_detection) is passed in by main().
@@ -27,6 +27,76 @@ _SAMPLE_RATE = 16000
 # Used when detection has no opinion, and to keep a recording when the detected
 # language's pack is not installed yet.
 FALLBACK_LANGUAGE = "en"
+
+
+class PreviewTranscript:
+    """Accumulate commits, replace partials, and keep only the visible tail."""
+
+    def __init__(self, language):
+        self.confirmed = ""
+        self.partial = ""
+        self.no_space = language.split("-", 1)[0].lower() in {"zh", "ja", "yue", "th", "lo", "km", "my"}
+
+    def _append(self, text, words):
+        for word in words:
+            piece = word["text"]
+            if piece:
+                if text and not self.no_space and not word.get("join"):
+                    text += " "
+                text += piece
+        return text[-256:]
+
+    def apply(self, events):
+        for event in events:
+            if event["type"] == "commit":
+                self.confirmed = self._append(self.confirmed, event["words"])
+                self.partial = ""
+            elif event["type"] == "partial":
+                self.partial = self._append("", event["open"] + event["tail"])
+        return {"confirmed": self.confirmed, "partial": self.partial}
+
+
+class TinyASRPreview:
+    def __init__(self, engine, language):
+        self.engine = engine
+        self.language = language
+        self.audio = bytearray()
+        self.session = None
+
+    def push(self, body):
+        if self.session is None:
+            self.audio.extend(body)
+            # The native session needs one language up front. In Auto, use
+            # a short prefix; full-file detection still decides the final text.
+            if self.language == AUTO_LANGUAGE and len(self.audio) < 2 * _SAMPLE_RATE * 4:
+                return {"confirmed": "", "partial": ""}
+            body = bytes(self.audio)
+            self.audio.clear()
+        pcm = np.asarray(np.frombuffer(body, dtype="<f4"), dtype=np.float32)
+        lib = self.engine._lib
+        if self.session is None:
+            language = self.engine._resolve_language(pcm, self.language)
+            try:
+                model = self.engine._handle(language)
+            except LanguagePackRequired:
+                if self.language != AUTO_LANGUAGE:
+                    raise
+                language = FALLBACK_LANGUAGE
+                model = self.engine._handle(language)
+            error = ctypes.create_string_buffer(_ERROR_SIZE)
+            # NULL clock, greedy full-context passes, low CPU preview.
+            self.session = lib.tinyasr_session_new(model, language.encode(), None, 1, 1, error, len(error))
+            if not self.session:
+                raise RuntimeError("TinyASR preview session creation failed")
+            self.transcript = PreviewTranscript(language)
+        pointer = pcm.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+        events = lib.tinyasr_session_push(self.session, pointer, len(pcm))
+        return self.transcript.apply(json.loads(events) if events else [])
+
+    def close(self):
+        if self.session is not None:
+            self.engine._lib.tinyasr_session_free(self.session)
+            self.session = None
 
 
 class TinyASREngine:
@@ -63,6 +133,18 @@ class TinyASREngine:
             function = getattr(self._lib, name)
             function.restype = result
             function.argtypes = arguments
+        # A missing live ABI must not disable file recognition.
+        self._preview_available = True
+        for name, result, args in (
+            ("tinyasr_session_new", c_void, [c_void, c_char, c_void, ctypes.c_uint32, ctypes.c_int, c_void, c_size]),
+            ("tinyasr_session_push", c_char, [c_void, c_float_p, c_size]),
+            ("tinyasr_session_free", None, [c_void]),
+        ):
+            function = getattr(self._lib, name, None)
+            if function is None:
+                self._preview_available = False
+                break
+            function.restype, function.argtypes = result, args
         self._models = {}
         # Detection is optional: without a detector the worker still serves the
         # languages it is asked for explicitly.
@@ -83,6 +165,11 @@ class TinyASREngine:
 
     def __exit__(self, *_):
         self.close()
+
+    def open_preview(self, language):
+        if not self._preview_available:
+            raise RuntimeError("TinyASR live API not available")
+        return TinyASRPreview(self, language)
 
     def installed_packs(self):
         """Pack names whose ``<pack>.tzf`` file is present in the cache."""
@@ -226,7 +313,7 @@ def main(argv=None):
         logger.info("no detector model given; only explicit languages are served")
     try:
         with TinyASREngine(args.cache, args.lib, args.vad, args.para, args.language, detector) as engine:
-            server = make_server(engine, args.host, args.port, context_fields=True)
+            server = make_server(engine, args.host, args.port, context_fields=True, live_preview=True)
             try:
                 logger.info("TinyASR listening on %s:%d", args.host, args.port)
                 server.serve_forever()

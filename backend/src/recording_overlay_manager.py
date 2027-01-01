@@ -25,6 +25,7 @@ class RecordingOverlay:
         self.transcribing_label = "Transcribing..."
         # Optional detail under the recording indicator (language, download).
         self.status = ""
+        self.live_preview = None
         self.discovery_thread = None
         self.next_discovery = 0
         if self.enabled:
@@ -142,6 +143,8 @@ class RecordingOverlay:
         payload = dict(self.preview) if self.preview and state in ("review", "countdown", "result") else {"mode": state}
         if self.status and state in ("compact", "transcribing"):
             payload["status"] = self.status
+        if self.live_preview and state == "compact":
+            payload["live_preview"] = self.live_preview
         temp_file.write_text(json.dumps(payload, ensure_ascii=False) + "\n")
         os.chmod(temp_file, 0o644)
         temp_file.replace(state_file)
@@ -171,10 +174,22 @@ class RecordingOverlay:
             except OSError as exc:
                 self.logger.warning("Recording overlay status update failed: %s", exc)
 
+    def set_live_preview(self, confirmed, partial):
+        with self.lock:
+            if not self.enabled or self.desired_state != "compact":
+                return
+            preview = (confirmed, partial) if confirmed or partial else None
+            if preview != self.live_preview:
+                self.live_preview = preview
+                if self.directory:
+                    self._write_state("compact")
+
     def show(self, state):
         with self.lock:
             try:
                 self.desired_state = state
+                if state != "compact":
+                    self.live_preview = None
                 if not self.enabled or state not in ("compact", "transcribing", "review", "countdown", "result"):
                     return
                 if self.display:
@@ -187,7 +202,11 @@ class RecordingOverlay:
     def _show_ready(self, state):
         if self.directory is None:
             self.directory = Path(tempfile.mkdtemp(prefix="decktation-overlay-"))
-            os.chmod(self.directory, 0o755)
+            # State can contain the user's live speech. Only the service and
+            # the desktop user running the renderer need to traverse this path.
+            if os.geteuid() != self.session_user.pw_uid:
+                os.chown(self.directory, -1, self.session_user.pw_gid)
+                os.chmod(self.directory, 0o750)
             # The child owns only its acknowledgment directory, allowing atomic
             # publication without permission to change the root-owned state file.
             acknowledgments = self.directory / "ack"
@@ -260,6 +279,7 @@ class RecordingOverlay:
             try:
                 self.desired_state = "hidden"
                 self.preview = None
+                self.live_preview = None
                 if self.directory:
                     self._write_state("hidden")
             except Exception as exc:
@@ -280,6 +300,7 @@ class RecordingOverlay:
     def _stop(self):
         self.enabled = False
         self.desired_state = "hidden"
+        self.live_preview = None
         if self.process and self.process.poll() is None:
             self.process.terminate()
             try:
