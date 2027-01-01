@@ -3,7 +3,7 @@
     "id": 1,
     "name": "Decktation",
     "author": "silverfoxy",
-    "description": "Push-to-talk dictation for Steam Deck. Context-aware speech-to-text using whisper.cpp. UNREVIEWED experimental code: ",
+    "description": "Push-to-talk dictation for Steam Deck. Context-aware speech-to-text using whisper.cpp. UNREVIEWED experimental code: PR #153 (7386f91)",
     "tags": [
       "voice",
       "dictation",
@@ -14,6 +14,12 @@
       "accessibility"
     ],
     "image_url": "https://raw.githubusercontent.com/silverfoxy/decktation/master/store-card.png",
-    "versions": []
+    "versions": [
+      {
+        "name": "0.5.2-dev.pr-153.7386f91",
+        "hash": "9fbdf5f7c812f952b9588c0fbe8e3d2320b5d207eff4ddc9c185332360db3e3e",
+        "artifact": "https://decktation.com/pulls/153/53217447226/1/Decktation.zip"
+      }
+    ]
   }
 ]
