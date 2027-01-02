@@ -129,6 +129,29 @@ def preview_engine(monkeypatch):
     return engine
 
 
+@pytest.mark.parametrize('early', [('en', 0.95), ('fa', 0.4)])
+def test_early_auto_words_require_confidence_and_keep_two_second_check(preview_engine, early):
+    detector = preview_engine._detector.detect
+    detector.side_effect = [early, ('en', 0.95), ('fa', 0.95)]
+    preview = preview_engine.open_preview('auto')
+    assert preview.push(bytes(64000))['partial'] == ''
+    assert preview.push(bytes(32000))['partial'] == ('guess' if early[0] == 'en' else '')
+    assert preview.push(bytes(32000))['partial'] == 'guess'
+    assert preview.push(bytes(128000))['partial'] == 'guess'
+    assert [len(call.args[0]) for call in detector.call_args_list] == [24000, 32000, 64000]
+    assert [call.args[2] for call in preview_engine._lib.tinyasr_session_push.call_args_list] == (
+        [24000, 8000, 32000] if early[0] == 'en' else [32000, 32000]
+    )
+
+
+def test_two_second_auto_guess_replaces_conflicting_early_words(preview_engine):
+    preview_engine._detector.detect.side_effect = [('en', 0.95), ('fa', 0.95)]
+    preview = preview_engine.open_preview('auto')
+    assert preview.push(bytes(96000)) == {'confirmed': 'wrong', 'partial': 'guess'}
+    assert preview.push(bytes(32000)) == {'confirmed': '', 'partial': 'سلام'}
+    assert preview_engine._lib.tinyasr_session_push.call_args.args[2] == 32000
+
+
 def test_stable_auto_preview_does_not_flip_during_brief_conflicting_speech(preview_engine):
     # A brief Persian segment at second four could affect both later checks.
     detector = preview_engine._detector.detect

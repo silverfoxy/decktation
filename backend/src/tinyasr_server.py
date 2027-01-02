@@ -28,6 +28,8 @@ _SAMPLE_RATE = 16000
 # language's pack is not installed yet.
 FALLBACK_LANGUAGE = "en"
 _PREVIEW_CHECK_BYTES = 2 * _SAMPLE_RATE * 4  # Two seconds of float32 PCM.
+_PREVIEW_EARLY_BYTES = 3 * _PREVIEW_CHECK_BYTES // 4
+_PREVIEW_EARLY_CONFIDENCE = 0.90
 _PREVIEW_RECHECK_LIMIT = 6 * _PREVIEW_CHECK_BYTES
 _PREVIEW_LANGUAGE_CONFIDENCE = 0.80
 
@@ -73,6 +75,7 @@ class TinyASRPreview:
         self._waiting_for_pack = None
         self._last_check = 0
         self._next_check = _PREVIEW_CHECK_BYTES
+        self._early_checked = False
 
     def _start_session(self, language):
         model = self.engine._handle(language)
@@ -95,6 +98,9 @@ class TinyASRPreview:
     def _check_language(self, fresh_start):
         language, probability = self.engine._detect_language(self._pcm(bytes(self.audio)))
         candidate = language if probability >= _PREVIEW_LANGUAGE_CONFIDENCE else None
+        if fresh_start == 0 and self.session is not None and language != self._preview_language:
+            # Restore the regular two-second decision if the early guess changed.
+            self.close()
         previous, self._candidate = self._candidate, candidate
         # Start fast, but don't treat two seconds of speech as a final decision.
         # An available first guess stays visible until stronger evidence replaces it.
@@ -139,6 +145,17 @@ class TinyASRPreview:
             # Keep the prefix from recording start, not the last few seconds.
             take = min(len(body), _PREVIEW_RECHECK_LIMIT - len(self.audio))
             self.audio.extend(body[:take])
+            if (not self._early_checked and self.engine._detector is not None
+                    and _PREVIEW_EARLY_BYTES <= len(self.audio) < _PREVIEW_CHECK_BYTES):
+                self._early_checked = True
+                language, confidence = self.engine._detect_language(self._pcm(bytes(self.audio)))
+                if language and confidence >= _PREVIEW_EARLY_CONFIDENCE:
+                    try:
+                        self._start_session(language)
+                    except (LanguagePackRequired, RuntimeError):
+                        pass  # Leave missing packs and failed starts to the normal check.
+                    else:
+                        body = bytes(self.audio)
             if len(self.audio) >= self._next_check:
                 fresh_start, self._last_check = self._last_check, len(self.audio)
                 self._next_check = min(len(self.audio) + _PREVIEW_CHECK_BYTES, _PREVIEW_RECHECK_LIMIT)
