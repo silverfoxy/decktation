@@ -129,21 +129,21 @@ def preview_engine(monkeypatch):
     return engine
 
 
-def test_confident_auto_preview_does_not_flip_during_brief_conflicting_speech(preview_engine):
+def test_stable_auto_preview_does_not_flip_during_brief_conflicting_speech(preview_engine):
     # A brief Persian segment at second four could affect both later checks.
     detector = preview_engine._detector.detect
-    detector.side_effect = [('en', 0.95), ('fa', 0.95), ('fa', 0.95)]
+    detector.side_effect = [('en', 0.95), ('fa', 0.95), ('en', 0.95), ('en', 0.95)]
     preview = preview_engine.open_preview('auto')
     for second in range(1, 9):
         chunk = bytes([2 if second == 4 else 1]) * (16000 * 4)
         assert preview.push(chunk)['partial'] == ('' if second == 1 else 'guess')
-    detector.assert_called_once()
+    assert detector.call_count == 4
     preview_engine._lib.tinyasr_session_new.assert_called_once()
 
 
-@pytest.mark.parametrize('first', [('en', 0.2), ('', 0.0)])
+@pytest.mark.parametrize('first', [('en', 0.2), ('', 0.0), ('en', 0.99)])
 def test_auto_preview_corrects_tentative_guess_using_cumulative_audio(preview_engine, first):
-    preview_engine._detector.detect.side_effect = [first, ('fa', 0.55), ('fa', 0.95), ('fa', 0.95)]
+    preview_engine._detector.detect.side_effect = [first, ('fa', 0.55), *([('fa', 0.95)] * 3)]
     preview = preview_engine.open_preview('auto')
     chunks = [bytes([i]) * (16000 * 4) for i in range(1, 9)]
     assert preview.push(chunks[0]) == {'confirmed': '', 'partial': ''}
@@ -152,18 +152,18 @@ def test_auto_preview_corrects_tentative_guess_using_cumulative_audio(preview_en
         assert preview.push(chunk)['partial'] == 'guess'
     assert preview.push(chunks[7]) == {'confirmed': '', 'partial': 'سلام'}
     assert [call.args[0].body for call in preview_engine._detector.detect.call_args_list] == [
-        b''.join(chunks[:n]) for n in (2, 4, 6, 8)
+        *(b''.join(chunks[:n]) for n in (2, 4, 6, 8)), b''.join(chunks[6:8]),
     ]
     assert preview_engine._lib.tinyasr_session_push.call_args.args[2] == 8 * 16000
     preview_engine._lib.tinyasr_session_free.assert_called_once_with(b'en')
     for _ in range(6):
         assert preview.push(chunks[-1]) == {'confirmed': '', 'partial': 'سلام'}
     assert [call.args[1] for call in preview_engine._lib.tinyasr_session_new.call_args_list] == [b'en', b'fa']
-    assert preview_engine._detector.detect.call_count == 4
+    assert preview_engine._detector.detect.call_count == 5
     assert preview.finish() is None
 
 
-def test_auto_preview_keeps_available_session_until_detected_pack_arrives(preview_engine):
+def test_auto_preview_waits_for_confidently_detected_persian_pack(preview_engine):
     from tinyasr_languages import LanguagePackRequired
 
     preview_engine._detector.detect.return_value = ('fa', 0.95)
@@ -179,10 +179,10 @@ def test_auto_preview_keeps_available_session_until_detected_pack_arrives(previe
     second = b'\0' * (16000 * 4)
     assert preview.push(second)['partial'] == ''
     for _ in range(7):
-        assert preview.push(second)['partial'] == 'guess'
-    preview_engine._lib.tinyasr_session_new.assert_called_once()
+        assert preview.push(second) == {'confirmed': '', 'partial': ''}
+    preview_engine._lib.tinyasr_session_new.assert_not_called()
     installed = True
-    assert preview.push(second)['partial'] == 'guess'
+    assert preview.push(second)['partial'] == ''
     assert preview.push(second)['partial'] == 'سلام'
     assert preview_engine._lib.tinyasr_session_new.call_args.args[1] == b'fa'
     assert preview_engine._lib.tinyasr_session_push.call_args.args[2] == 10 * 16000
@@ -193,6 +193,16 @@ def test_explicit_persian_preview_starts_without_language_detection(preview_engi
     assert preview.push(b'\0' * 4)['partial'] == 'سلام'
     preview_engine._detector.detect.assert_not_called()
     assert preview_engine._lib.tinyasr_session_new.call_args.args[1] == b'fa'
+
+
+def test_auto_preview_rejects_conflict_repeated_by_overlapping_prefixes(preview_engine):
+    preview_engine._detector.detect.side_effect = [
+        ('en', .99), ('fa', .95), ('fa', .95), ('en', .95), ('en', .95), ('en', .95),
+    ]
+    preview = preview_engine.open_preview('auto')
+    for _ in range(5):
+        assert preview.push(b'\0' * (2 * 16000 * 4))['partial'] == 'guess'
+    preview_engine._lib.tinyasr_session_new.assert_called_once()
 
 
 def test_auto_preview_does_not_switch_on_alternating_evidence_or_recheck_indefinitely(preview_engine):

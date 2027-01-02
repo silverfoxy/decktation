@@ -148,8 +148,10 @@ def test_live_card_and_fallback_never_acknowledge_but_final_review_does(monkeypa
     monkeypatch.setattr(overlay_render, 'paint_text', capture)
     # This already mapped surface has no hide/remap/resize methods: polling
     # any visible phase must only redraw it in place.
+    draws = []
     window = SimpleNamespace(mode='compact', last_state='compact', phase=0,
-                             get_visible=lambda: True, queue_draw=lambda: None,
+                             state={}, get_visible=lambda: True, queue_draw=lambda: draws.append(True),
+                             get_settings=lambda: SimpleNamespace(get_property=lambda _: False),
                              get_allocation=lambda: SimpleNamespace(width=1280, height=800),
                              focused_app=lambda: 123)
 
@@ -166,6 +168,9 @@ def test_live_card_and_fallback_never_acknowledge_but_final_review_does(monkeypa
     render('transcribing', live_preview=('hello', 'world'))
     assert painted == ['Finalizing…', 'hello world']
     assert not ack.exists()
+    assert len(draws) == 2
+    assert indicator.tick(window)
+    assert len(draws) == 2  # No idle redraw when motion is disabled.
 
     render('compact')  # Unavailable preview falls back to the recording pill.
     assert not painted and not ack.exists()
@@ -213,5 +218,34 @@ def test_live_card_keeps_ink_bounds_and_text_origins_through_release(monkeypatch
     assert not ready
     assert frozen == {'Finalizing…': live['Recording…'], 'hello world': live['hello world']}
     long_bounds, _, ready = render(mode='review', live_card=True, text='Long final text ' * 100)
-    assert long_bounds == bounds
+    assert long_bounds[3] > bounds[3]
+    assert abs(long_bounds[1] + long_bounds[3] - bounds[1] - bounds[3]) <= 1
     assert not ready
+    wrapped, _, _ = render(mode='recording', live_preview=('hello world ' * 20, ''))
+    capped, _, _ = render(mode='recording', live_preview=('hello world ' * 100, ''))
+    overflow, _, _ = render(mode='recording', live_preview=('hello world ' * 200, ''))
+    assert bounds[3] < wrapped[3] < capped[3]
+    assert capped == overflow
+    for x, y, w, h in (wrapped, capped):
+        assert (x, w) == (bounds[0], bounds[2])
+        assert abs(y + h - bounds[1] - bounds[3]) <= 1
+
+
+@pytest.mark.parametrize('mode', ['recording', 'finalizing'])
+def test_live_motion_changes_only_small_indicator_region(mode):
+    def pixels(phase):
+        surface, ctx = canvas()
+        state = {'mode': mode, 'live_preview': ('سلام دنیا', '')}
+        if phase is not None:
+            state['working_phase'] = phase
+        draw_review(ctx, 1280, 800, state)
+        surface.flush()
+        return bytes(surface.get_data())
+
+    static = pixels(None)
+    first, second = pixels(0), pixels(.65)
+    changes = [(i // 4 % 1280, i // 4 // 1280)
+               for i, (a, b) in enumerate(zip(first, second)) if a != b]
+    assert changes
+    assert static not in (first, second)
+    assert all(860 <= x < 920 and 590 <= y < 680 for x, y in changes)

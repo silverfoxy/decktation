@@ -70,6 +70,8 @@ class TinyASRPreview:
         self.session = None
         self._preview_language = None
         self._candidate = None
+        self._waiting_for_pack = None
+        self._last_check = 0
         self._next_check = _PREVIEW_CHECK_BYTES
 
     def _start_session(self, language):
@@ -90,40 +92,47 @@ class TinyASRPreview:
     def _pcm(body):
         return np.asarray(np.frombuffer(body, dtype="<f4"), dtype=np.float32)
 
-    def _check_language(self):
+    def _check_language(self, fresh_start):
         language, probability = self.engine._detect_language(self._pcm(bytes(self.audio)))
-        confident = language is not None and probability >= _PREVIEW_LANGUAGE_CONFIDENCE
-        if self.session is None:
-            # Keep the original fast start, even for a weak first guess.
-            try:
-                self._start_session(language or FALLBACK_LANGUAGE)
-            except LanguagePackRequired:
-                if not language or language == FALLBACK_LANGUAGE:
-                    raise
-                self._start_session(FALLBACK_LANGUAGE)
-            else:
-                if confident:
-                    self._next_check = None
-            return True
-
-        # Only a tentative preview reaches this point. Two consecutive strong
-        # results settle its language, whether they confirm it or correct it.
-        candidate = language if confident else None
+        candidate = language if probability >= _PREVIEW_LANGUAGE_CONFIDENCE else None
         previous, self._candidate = self._candidate, candidate
-        if candidate is not None and candidate == previous:
-            if candidate == self._preview_language:
+        # Start fast, but don't treat two seconds of speech as a final decision.
+        # An available first guess stays visible until stronger evidence replaces it.
+        settled = candidate is not None and candidate == previous and fresh_start >= _PREVIEW_CHECK_BYTES * 2
+        target = self._waiting_for_pack
+        if settled and candidate != (target or self._preview_language) and (target or self.session):
+            # Consecutive prefixes overlap. Require the new audio to agree before
+            # replacing a guess, so a single conflicting word can't vote twice.
+            fresh, confidence = self.engine._detect_language(self._pcm(bytes(self.audio[fresh_start:])))
+            settled = fresh == candidate and confidence >= _PREVIEW_LANGUAGE_CONFIDENCE
+        if settled:
+            target = candidate
+        if target is None and self.session is None:
+            target = language or FALLBACK_LANGUAGE
+        if target is None or (self.session is not None and target == self._preview_language):
+            if settled:
                 self._next_check = None
+            return False
+        try:
+            self._start_session(target)
+        except LanguagePackRequired:
+            if target == candidate or target == self._waiting_for_pack:
+                # Don't present English as live Persian. Retry during the bounded
+                # prefix window; the full recording still owns download requests.
+                self.close()
+                self._waiting_for_pack = target
                 return False
-            try:
-                self._start_session(candidate)
-            except LanguagePackRequired:
-                pass  # Keep the current preview; the final pass owns downloads.
-            except RuntimeError as error:
-                logger.warning("could not switch TinyASR preview to %s: %s", candidate, error)
-            else:
+            self._start_session(FALLBACK_LANGUAGE)
+        except RuntimeError as error:
+            if self.session is None:
+                raise
+            logger.warning("could not switch TinyASR preview to %s: %s", target, error)
+            return False
+        else:
+            if settled:
                 self._next_check = None
-                return True  # Replay once; the response replaces both text fields.
-        return False
+        self._waiting_for_pack = None
+        return True  # Replay the prefix; the response replaces both text fields.
 
     def push(self, body):
         if self.language == AUTO_LANGUAGE and self._next_check is not None:
@@ -131,8 +140,9 @@ class TinyASRPreview:
             take = min(len(body), _PREVIEW_RECHECK_LIMIT - len(self.audio))
             self.audio.extend(body[:take])
             if len(self.audio) >= self._next_check:
+                fresh_start, self._last_check = self._last_check, len(self.audio)
                 self._next_check = min(len(self.audio) + _PREVIEW_CHECK_BYTES, _PREVIEW_RECHECK_LIMIT)
-                if self._check_language():
+                if self._check_language(fresh_start):
                     # Include any audio past the LID limit in the decoder feed.
                     body = bytes(self.audio) + body[take:]
                 if (self._next_check is None or len(self.audio) == _PREVIEW_RECHECK_LIMIT
@@ -142,6 +152,8 @@ class TinyASRPreview:
             if self.session is None:
                 return {"confirmed": "", "partial": ""}
         elif self.session is None:
+            if self.language == AUTO_LANGUAGE:
+                return {"confirmed": "", "partial": ""}
             self._start_session(self.engine._resolve_language(None, self.language))
 
         pcm = self._pcm(body)

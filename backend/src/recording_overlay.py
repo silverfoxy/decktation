@@ -93,6 +93,7 @@ class Indicator(Gtk.Window):
         if not Path(f"/proc/{PARENT_PID}").exists():
             Gtk.main_quit()
             return False
+        previous = self.state
         try:
             raw = STATE.read_text().strip()
             try:
@@ -124,7 +125,13 @@ class Indicator(Gtk.Window):
                 self.show_all()
                 self.get_window().set_opacity(1)
             print(f"state={mode}", flush=True)
-        if mode != "hidden":
+        if mode in {"compact", "transcribing"} and self.state.get("live_preview"):
+            if self.get_settings().get_property("gtk-enable-animations"):
+                # Reuse the state poll; cap animation-only redraws at 10 Hz.
+                self.state["working_phase"] = int((time.monotonic() - self.phase) * 10) / 10
+            if self.state != previous:
+                self.queue_draw()
+        elif mode != "hidden":
             self.queue_draw()
         return True
 

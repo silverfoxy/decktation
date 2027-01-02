@@ -83,18 +83,13 @@ def draw_review(ctx, width, height, state, now=None):
     if error:
         note = 'Typing failed · Check game focus, then retry in Decktation'
     note_layout = layout_text(ctx, note, 16) if note and not recording else None
+    if live_card and note_layout:
+        note_layout.set_height(-2)
+        note_layout.set_ellipsize(Pango.EllipsizeMode.END)
     note_height = note_layout.get_pixel_size()[1] + 14 if note_layout else 0
-    if live_card:
-        # Reserve the same transcript, note, and controls slots before there
-        # is a draft. Wrapping or a final review note must not move the card.
-        body_slot = layout_text(ctx, '\n'.join(['Ag'] * MAX_LINES)).get_pixel_size()[1]
-        note_height = layout_text(ctx, 'Ag\nAg', 16).get_pixel_size()[1] + 14
-        if note_layout:
-            note_layout.set_height(-2)
-            note_layout.set_ellipsize(Pango.EllipsizeMode.END)
-    else:
-        body_slot = body_height
-    card_height = 134 + body_slot + note_height
+    # Keep only the controls slot so the same transcript stays aligned when
+    # review replaces finalizing. Empty text still measures one line in Pango.
+    card_height = 134 + body_height + note_height
     x = (width / scale - CARD_WIDTH) / 2
     y = height / scale - card_height - 48
     ctx.translate(x, y)
@@ -113,6 +108,12 @@ def draw_review(ctx, width, height, state, now=None):
         header = f'{"Typing" if state.get("manual") else "Sending"} in {math.ceil(remaining)}s'
     paint_text(ctx, layout_text(ctx, header, 18, 340, True), 28, 23, (0.65, 0.82, 0.98))
     if recording:
+        phase = state.get('working_phase')
+        for i in range(3):
+            alpha = 0.55 if phase is None else 0.55 + 0.15 * math.cos(phase * math.pi - i)
+            ctx.arc(550 + 10 * i, 34, 2.3, 0, math.tau)
+            ctx.set_source_rgba(0.65, 0.82, 0.98, alpha)
+            ctx.fill()
         ctx.rectangle(28, 66, TEXT_WIDTH, body_height)
         ctx.clip()
         paint_text(ctx, body, 28, 66 - body_top)
@@ -128,7 +129,7 @@ def draw_review(ctx, width, height, state, now=None):
         paint_text(ctx, layout_text(ctx, language, 13, 170), 402, 45, (0.58, 0.64, 0.72))
     paint_text(ctx, body, 28, 66)
     if note_layout:
-        paint_text(ctx, note_layout, 28, 66 + body_slot + 14, (0.95, 0.70, 0.48) if error else (0.72, 0.77, 0.82))
+        paint_text(ctx, note_layout, 28, 66 + body_height + 14, (0.95, 0.70, 0.48) if error else (0.72, 0.77, 0.82))
     binding = state.get('binding', 'PTT')
     label = state.get('action', 'Send').lower()
     if state.get('mode') == 'countdown':

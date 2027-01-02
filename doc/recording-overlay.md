@@ -13,16 +13,18 @@ requests focus. A 368 × 80 pixel pill is drawn near the bottom center of the
 transparent full-display surface. Nine bars animate at 20 frames per second.
 
 With TinyASR selected, a live transcript can replace the pill with a recording
-card while push-to-talk is held. The card wraps up to six lines and keeps the
-newest lines visible as you speak. It has no review or send controls.
-Confirmed words are brighter than the provisional text,
-which can change. Auto language uses about two seconds of audio before opening
-the live session. If preview is unavailable, recording continues with the
-normal pill. On release, the same card keeps the last preview in place and
-shows **Finalizing…** while recognition finishes. The final draft replaces the
-preview without moving or resizing the card; the existing review or countdown
-prompts appear in the space reserved below the transcript. Only the final
-result can be reviewed or sent.
+card while push-to-talk is held. It grows upward as text wraps, up to six
+visible lines, and keeps the newest lines in view. Confirmed words are brighter
+than the provisional text. A small working indicator follows GTK's animation
+setting. Auto language starts checking at about two seconds, and can correct
+the initial guess as more speech arrives. If a confidently detected language
+pack is missing, live text waits rather than showing words in the wrong language.
+Recording and full-clip recognition still run. If the preview service itself
+is unavailable, recording continues with the normal pill. On release, the
+same card shows **Finalizing…** with the last preview until the draft is ready.
+The draft reuses the bottom anchor and adds the review or countdown prompts
+below the transcript; the card can resize if final text wraps differently or a
+review note is needed. Only the final result can be reviewed or sent.
 
 A JSON state file switches the indicator between recording, transcribing,
 review, countdown, a brief result, and hidden without relaunching it. Review
