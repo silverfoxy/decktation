@@ -1,0 +1,14 @@
+{
+  "channel": "pull_request",
+  "number": 153,
+  "run_id": 53238236080,
+  "run_attempt": 1,
+  "commit": "6a668ce4f7c614ac8a2dc28434aa44b776644fad",
+  "head_repository": "silverfoxy/decktation",
+  "sha256": "8b94c9888f2708d295e75cf36b621f1b464f240d831382ed3713ed5bdf54f703",
+  "zip_url": "https://decktation.com/pulls/153/53238236080/1/Decktation.zip",
+  "artifact_id": 18442001190,
+  "expires_at": "2027-02-01T03:02:33Z",
+  "size_in_bytes": 56241641,
+  "version": "0.5.2-dev.pr-153.6a668ce"
+}
