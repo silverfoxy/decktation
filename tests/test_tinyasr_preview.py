@@ -14,7 +14,9 @@ from tinyasr_server import make_server
 @pytest.mark.parametrize('language, preset, native_final, expected, finalizes', [
     ('en', {}, 'i am\nready period', 'I am ready.', True),
     ('en', {}, None, 'full recording', True),
-    ('auto', {}, 'unexpected', 'full recording', False),
+    ('auto', {}, 'i am ready', 'I am ready', True),
+    ('auto', {}, None, 'full recording', True),
+    ('auto', {'hotwords': ['Azeroth']}, 'unexpected', 'full recording', False),
     ('fr', {}, 'unexpected', 'full recording', False),
     ('en', {'hotwords': ['Azeroth']}, 'unexpected', 'full recording', False),
     ('en', {'whisper_prompt': 'Game chat'}, 'unexpected', 'full recording', False),
@@ -37,7 +39,8 @@ def test_recording_release_queues_only_compatible_final_text(monkeypatch, langua
     service.audio_queue.put([0.1, 0.2])
     service.transcribe_audio = Mock(return_value='full recording')
     service.queue_transcription = Mock()
-    preview = Mock(language='en', url=urlsplit(worker_url))
+    preview = Mock(language='auto' if language == 'auto' else 'en', url=urlsplit(worker_url),
+                   final_language='fa' if language == 'auto' and native_final else None)
 
     def finish():
         assert service.recording_stream is None, 'must stop capture before draining'
@@ -51,6 +54,7 @@ def test_recording_release_queues_only_compatible_final_text(monkeypatch, langua
         service.transcribe_audio.assert_called_once_with([0.1, 0.2])
     else:
         service.transcribe_audio.assert_not_called()
+        assert service.last_transcription_language == ('fa' if language == 'auto' else 'en')
     assert service.queue_transcription.call_args.args[0] == expected
     assert service.last_transcription == expected
     preview.close.assert_called_once()
@@ -173,11 +177,14 @@ def test_auto_preview_corrects_tentative_guess_using_cumulative_audio(preview_en
     assert preview.push(chunks[1]) == {'confirmed': 'wrong', 'partial': 'guess'}
     for chunk in chunks[2:7]:
         assert preview.push(chunk)['partial'] == 'guess'
+    assert preview.push(chunks[7])['partial'] == 'guess'
+    assert preview.push(chunks[7])['partial'] == 'guess'
     assert preview.push(chunks[7]) == {'confirmed': '', 'partial': 'سلام'}
     assert [call.args[0].body for call in preview_engine._detector.detect.call_args_list] == [
         *(b''.join(chunks[:n]) for n in (2, 4, 6, 8)), b''.join(chunks[6:8]),
     ]
-    assert preview_engine._lib.tinyasr_session_push.call_args.args[2] == 8 * 16000
+    assert sum(call.args[2] for call in preview_engine._lib.tinyasr_session_push.call_args_list
+               if call.args[0] == b'fa') == 10 * 16000
     preview_engine._lib.tinyasr_session_free.assert_called_once_with(b'en')
     for _ in range(6):
         assert preview.push(chunks[-1]) == {'confirmed': '', 'partial': 'سلام'}
@@ -205,10 +212,11 @@ def test_auto_preview_waits_for_confidently_detected_persian_pack(preview_engine
         assert preview.push(second) == {'confirmed': '', 'partial': ''}
     preview_engine._lib.tinyasr_session_new.assert_not_called()
     installed = True
-    assert preview.push(second)['partial'] == ''
+    for _ in range(3):
+        assert preview.push(second)['partial'] == ''
     assert preview.push(second)['partial'] == 'سلام'
     assert preview_engine._lib.tinyasr_session_new.call_args.args[1] == b'fa'
-    assert preview_engine._lib.tinyasr_session_push.call_args.args[2] == 10 * 16000
+    assert sum(call.args[2] for call in preview_engine._lib.tinyasr_session_push.call_args_list) == 12 * 16000
 
 
 def test_explicit_persian_preview_starts_without_language_detection(preview_engine):
@@ -231,21 +239,58 @@ def test_auto_preview_rejects_conflict_repeated_by_overlapping_prefixes(preview_
 def test_auto_preview_does_not_switch_on_alternating_evidence_or_recheck_indefinitely(preview_engine):
     preview_engine._detector.detect.side_effect = [
         ('en', 0.2), ('fa', 0.95), ('en', 0.95), ('fa', 0.95), ('', 0.0), ('fa', 0.95),
-        ('fa', 0.95), ('fa', 0.95),
+        ('en', 0.95), ('fa', 0.95), ('en', 0.95), ('fa', 0.95), ('en', 0.95),
     ]
     preview = preview_engine.open_preview('auto')
     second = b'\0' * (16000 * 4)
     assert preview.push(second)['partial'] == ''
-    for _ in range(10):
+    for _ in range(28):
         assert preview.push(second)['partial'] == 'guess'
-    # This chunk starts before the 12-second check limit and ends after it.
+    # This chunk starts before the 30-second check limit and ends after it.
     assert preview.push(second * 2)['partial'] == 'guess'
     assert preview_engine._lib.tinyasr_session_push.call_args.args[2] == 2 * 16000
     assert preview.push(second * 7)['partial'] == 'guess'
     assert [len(call.args[0]) for call in preview_engine._detector.detect.call_args_list] == [
-        n * 16000 for n in (2, 4, 6, 8, 10, 12)
+        n * 16000 for n in (2, 4, 6, 8, 10, 12, 16, 20, 24, 28, 30)
     ]
     preview_engine._lib.tinyasr_session_new.assert_called_once()
+    assert preview.finish() is None
+    preview_engine._lib.tinyasr_session_finish.assert_not_called()
+
+
+def test_strong_start_can_be_corrected_late_without_reverting(preview_engine):
+    preview_engine._detector.detect.side_effect = [
+        *([('en', .99)] * 6), ('fa', .95), ('fa', .95), ('fa', .95),
+    ]
+    preview = preview_engine.open_preview('auto')
+    second = bytes(64000)
+    for _ in range(19):
+        preview.push(second)
+    for _ in range(6):
+        assert preview.push(second)['partial'] == 'guess'
+    assert preview.push(second) == {'confirmed': '', 'partial': 'سلام'}
+    assert sum(call.args[2] for call in preview_engine._lib.tinyasr_session_push.call_args_list
+               if call.args[0] == b'fa') == 26 * 16000
+    preview_engine._detector.detect.return_value = ('en', .99)
+    for _ in range(14):
+        assert preview.push(second)['partial'] == 'سلام'
+    assert preview_engine._lib.tinyasr_session_new.call_count == 2
+
+
+@pytest.mark.parametrize('verdict, expected', [(('fa', .95), 'سلام'), (('en', .95), None), (('', 0), None)])
+def test_auto_final_uses_native_finish_only_with_full_audio_agreement(preview_engine, verdict, expected):
+    detector = preview_engine._detector.detect
+    detector.side_effect = [('fa', .95), verdict]
+    preview = preview_engine.open_preview('auto')
+    preview.push(bytes(128000))
+    tail = bytes([1]) * 32000
+    preview.push(tail)
+    preview_engine._lib.tinyasr_session_finish.return_value = json.dumps([
+        {'type': 'replace', 'words': [{'text': 'سلام'}]},
+    ])
+    assert preview.finish() == expected
+    assert detector.call_args.args[0].body == bytes(128000) + tail
+    assert preview_engine._lib.tinyasr_session_finish.called == bool(expected)
 
 
 def test_commit_replaces_unstable_tail_and_preserves_join():

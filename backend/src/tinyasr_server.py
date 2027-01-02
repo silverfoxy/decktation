@@ -30,7 +30,7 @@ FALLBACK_LANGUAGE = "en"
 _PREVIEW_CHECK_BYTES = 2 * _SAMPLE_RATE * 4  # Two seconds of float32 PCM.
 _PREVIEW_EARLY_BYTES = 3 * _PREVIEW_CHECK_BYTES // 4
 _PREVIEW_EARLY_CONFIDENCE = 0.90
-_PREVIEW_RECHECK_LIMIT = 6 * _PREVIEW_CHECK_BYTES
+_PREVIEW_RECHECK_LIMIT = 15 * _PREVIEW_CHECK_BYTES  # Bounded 30 s prefix.
 _PREVIEW_LANGUAGE_CONFIDENCE = 0.80
 
 
@@ -76,6 +76,11 @@ class TinyASRPreview:
         self._last_check = 0
         self._next_check = _PREVIEW_CHECK_BYTES
         self._early_checked = False
+        self._shown = {"confirmed": "", "partial": ""}
+        self._replacing = False
+        self._full_audio = True
+        self.final_language = None
+        self._replay = bytearray()
 
     def _start_session(self, language):
         model = self.engine._handle(language)
@@ -90,6 +95,7 @@ class TinyASRPreview:
         self.session = session
         self._preview_language = language
         self.transcript = PreviewTranscript(language)
+        self._replacing = bool(self._shown["confirmed"] or self._shown["partial"])
 
     @staticmethod
     def _pcm(body):
@@ -116,9 +122,8 @@ class TinyASRPreview:
         if target is None and self.session is None:
             target = language or FALLBACK_LANGUAGE
         if target is None or (self.session is not None and target == self._preview_language):
-            if settled:
-                self._next_check = None
             return False
+        correcting = self.session is not None
         try:
             self._start_session(target)
         except LanguagePackRequired:
@@ -135,16 +140,21 @@ class TinyASRPreview:
             logger.warning("could not switch TinyASR preview to %s: %s", target, error)
             return False
         else:
-            if settled:
+            if settled and correcting:
+                # One corroborated correction is enough for the preview; the
+                # independent final verdict can still choose another route.
                 self._next_check = None
         self._waiting_for_pack = None
         return True  # Replay the prefix; the response replaces both text fields.
 
     def push(self, body):
-        if self.language == AUTO_LANGUAGE and self._next_check is not None:
+        if self.language == AUTO_LANGUAGE:
             # Keep the prefix from recording start, not the last few seconds.
             take = min(len(body), _PREVIEW_RECHECK_LIMIT - len(self.audio))
             self.audio.extend(body[:take])
+            if take < len(body):
+                self._full_audio = False
+        if self.language == AUTO_LANGUAGE and self._next_check is not None:
             if (not self._early_checked and self.engine._detector is not None
                     and _PREVIEW_EARLY_BYTES <= len(self.audio) < _PREVIEW_CHECK_BYTES):
                 self._early_checked = True
@@ -158,14 +168,16 @@ class TinyASRPreview:
                         body = bytes(self.audio)
             if len(self.audio) >= self._next_check:
                 fresh_start, self._last_check = self._last_check, len(self.audio)
-                self._next_check = min(len(self.audio) + _PREVIEW_CHECK_BYTES, _PREVIEW_RECHECK_LIMIT)
+                interval = _PREVIEW_CHECK_BYTES * (1 if len(self.audio) < 6 * _PREVIEW_CHECK_BYTES else 2)
+                self._next_check = min(len(self.audio) + interval, _PREVIEW_RECHECK_LIMIT)
                 if self._check_language(fresh_start):
                     # Include any audio past the LID limit in the decoder feed.
-                    body = bytes(self.audio) + body[take:]
+                    self._replay = bytearray(self.audio)
+                    self._replay.extend(body[take:])
+                    body = b""
                 if (self._next_check is None or len(self.audio) == _PREVIEW_RECHECK_LIMIT
                         or self.engine._detector is None):
                     self._next_check = None
-                    self.audio.clear()
             if self.session is None:
                 return {"confirmed": "", "partial": ""}
         elif self.session is None:
@@ -173,17 +185,34 @@ class TinyASRPreview:
                 return {"confirmed": "", "partial": ""}
             self._start_session(self.engine._resolve_language(None, self.language))
 
+        if self._replay:
+            self._replay.extend(body)
+            # Return to the transport between bounded pieces of catch-up.
+            body = bytes(self._replay[:_PREVIEW_CHECK_BYTES * 2])
+            del self._replay[:len(body)]
         pcm = self._pcm(body)
         pointer = pcm.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
         events = self.engine._lib.tinyasr_session_push(self.session, pointer, len(pcm))
-        return self.transcript.apply(json.loads(events))
+        update = self.transcript.apply(json.loads(events))
+        if self._replay:
+            return self._shown
+        if not self._replacing or update["confirmed"] or update["partial"]:
+            self._replacing = False
+            self._shown = update
+        return self._shown
 
     def finish(self):
-        # Auto prefix LID is only a preview; file LID examines the recording.
-        if self.session is None or self.language == AUTO_LANGUAGE:
+        if self.session is None or self._replay:
             return None
+        if self.language == AUTO_LANGUAGE:
+            if not self._full_audio:
+                return None
+            language, probability = self.engine._detect_language(self._pcm(bytes(self.audio)))
+            if language != self._preview_language or probability < 0.60:
+                return None
         events = self.engine._lib.tinyasr_session_finish(self.session)
         self.transcript.apply(json.loads(events))
+        self.final_language = self._preview_language
         return self.transcript.confirmed
 
     def close(self):

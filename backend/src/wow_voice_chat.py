@@ -1348,10 +1348,10 @@ class WoWVoiceChat:
         try:
             with self.model_lock:
                 language = self._effective_transcription_language()
-                # Auto needs whole-clip language detection. The pinned live
-                # decoder biases only its re-decodes, not all file passes;
+                # The worker validates Auto against the complete preview PCM.
+                # The live decoder biases only its re-decodes, not all file passes;
                 # keep the file path when the current profile needs context.
-                if (self.model_size != TINYASR_MODEL["id"] or language == AUTO_LANGUAGE
+                if (self.model_size != TINYASR_MODEL["id"]
                         or language != preview.language or not self.whisper_worker
                         or self.whisper_worker.url != preview.url.geturl()):
                     return None
@@ -1359,8 +1359,9 @@ class WoWVoiceChat:
                 if any(self.build_prompt_from_context()):
                     return None
                 text = preview.finish()
-                if text is not None:
-                    self.last_transcription_language = language
+                final_language = preview.final_language if language == AUTO_LANGUAGE else language
+                if text is not None and final_language:
+                    self.last_transcription_language = final_language
                     return self._postprocess_transcription(text)
         finally:
             preview.close()

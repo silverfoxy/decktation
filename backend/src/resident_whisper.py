@@ -60,6 +60,7 @@ class LivePreview:
         self.audio = queue.Queue(maxsize=4096)
         self.finishing = threading.Event()
         self.final_text = None
+        self.final_language = None
         self.stopped = threading.Event()
         self._publish_lock = threading.Lock()
         self._closed = False
@@ -113,9 +114,11 @@ class LivePreview:
                         })
                         response = connection.getresponse()
                         if response.status == 200:
-                            text = json.loads(response.read())["text"]
+                            result = json.loads(response.read())
+                            text = result["text"]
                             if isinstance(text, str) and text.strip():
                                 self.final_text = text
+                                self.final_language = result.get("language")
                     return
                 for offset in range(0, len(body), 64000):
                     if self.stopped.is_set():

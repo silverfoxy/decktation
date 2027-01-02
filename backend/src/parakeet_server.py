@@ -180,6 +180,7 @@ def make_server(engine, host, port, *, context_fields=False, live_preview=False)
                     if final:
                         self.close_connection = True
                         result = {"text": self.preview.finish()}
+                        result["language"] = getattr(self.preview, "final_language", None)
                     else:
                         result = self.preview.push(body)
                         self.preview_bytes += length
