@@ -140,6 +140,10 @@ class RecordingOverlay:
         self._write_label()
         state_file = self.directory / "state"
         temp_file = self.directory / "state.new"
+        # While finalizing, keep drawing the same display-only card. The
+        # manager still enters transcribing, which freezes live updates.
+        if state == "transcribing" and self.live_preview:
+            state = "compact"
         payload = dict(self.preview) if self.preview and state in ("review", "countdown", "result") else {"mode": state}
         if self.status and state in ("compact", "transcribing"):
             payload["status"] = self.status
@@ -188,7 +192,7 @@ class RecordingOverlay:
         with self.lock:
             try:
                 self.desired_state = state
-                if state != "compact":
+                if state not in ("compact", "transcribing"):
                     self.live_preview = None
                 if not self.enabled or state not in ("compact", "transcribing", "review", "countdown", "result"):
                     return

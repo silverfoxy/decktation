@@ -1,4 +1,5 @@
 import asyncio
+import threading
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 import json
@@ -8,6 +9,97 @@ import pytest
 import decktation_backend
 import recording_overlay_manager
 from recording_overlay_manager import RecordingOverlay
+
+
+@pytest.mark.parametrize("outcome", [
+    "review", "countdown", "fallback", "empty", "stale", "no_send", "error", "non_live",
+])
+def test_stop_rpc_keeps_live_card_until_finalization_finishes(tmp_path, monkeypatch, outcome):
+    import wow_voice_chat
+
+    plugin = decktation_backend.Plugin
+    overlay = RecordingOverlay("/plugin", MagicMock(), enabled=False)
+    overlay.enabled = True
+    overlay.display = ":1"
+    overlay.directory = tmp_path
+    overlay.process = MagicMock()
+    overlay.process.poll.return_value = None
+    process = overlay.process
+    monkeypatch.setattr(plugin, "recording_overlay", overlay)
+    monkeypatch.setattr(plugin, "review_armed_id", None)
+    monkeypatch.setattr(decktation_backend, "_read_button_config", lambda: {
+        "recordingIndicator": "overlay", "buttons": ["L1", "R1"],
+    })
+    service = wow_voice_chat.WoWVoiceChat(
+        lazy_load=True, review_mode=outcome != "countdown",
+        confirm_delay=outcome == "countdown", pending_callback=plugin._pending_changed,
+    )
+    monkeypatch.setattr(plugin, "voice_service", service)
+    monkeypatch.setattr(service, "send_to_wow_chat", MagicMock())
+    service.is_recording = True
+    service.audio_queue.put(object())
+    overlay.show("compact")
+    if outcome != "non_live":
+        overlay.set_live_preview("live", "guess")
+    state_file = tmp_path / "state"
+    live = state_file.read_text()
+    finalizing = threading.Event()
+    release = threading.Event()
+
+    def finish():
+        finalizing.set()
+        assert release.wait(5), "test did not release finalizer"
+        if outcome == "error":
+            raise RuntimeError("decoder error")
+        return "" if outcome == "empty" else "final text"
+
+    if outcome == "fallback":
+        monkeypatch.setattr(service, "_finish_live_preview", lambda: None)
+        monkeypatch.setattr(wow_voice_chat, "np", SimpleNamespace(concatenate=lambda blocks, axis: blocks))
+        monkeypatch.setattr(service, "transcribe_audio", lambda _audio: finish())
+    else:
+        monkeypatch.setattr(service, "_finish_live_preview", finish)
+
+    async def stop():
+        task = asyncio.create_task(plugin.stop_recording(None, send=outcome != "no_send"))
+        try:
+            assert await asyncio.to_thread(finalizing.wait, 5)
+            if outcome == "non_live":
+                assert json.loads(state_file.read_text()) == {"mode": "transcribing"}
+            else:
+                assert state_file.read_text() == live
+                overlay.set_live_preview("", "")
+                overlay.set_live_preview("late", "partial")
+                assert state_file.read_text() == live
+            assert service.pending_snapshot() is None
+            assert service._pending_timer is None
+            assert not overlay.preview_ready("old-draft")
+            if outcome == "stale":
+                assert not service.cancel_pending()
+        finally:
+            release.set()
+            result = await task
+        assert result["success"] == (outcome != "error")
+
+    try:
+        asyncio.run(stop())
+        state = json.loads(state_file.read_text())
+        assert overlay.process is process
+        if outcome in {"review", "countdown", "fallback", "non_live"}:
+            draft = service.pending_snapshot()
+            assert state["id"] == draft["id"]
+            assert state["mode"] == ("countdown" if outcome == "countdown" else "review")
+            assert state["text"] == "final text"
+            assert "live_preview" not in state
+            assert bool(state["deadline"]) == (outcome == "countdown")
+            assert service.cancel_pending(draft["id"])
+            assert json.loads(state_file.read_text()) == {"mode": "hidden"}
+        else:
+            assert service.pending_snapshot() is None
+            assert state == {"mode": "hidden"}
+        service.send_to_wow_chat.assert_not_called()
+    finally:
+        service.cancel_pending()
 
 
 def test_resolves_decky_user_home_owner_without_assuming_account_name(monkeypatch):
