@@ -28,9 +28,8 @@ _SAMPLE_RATE = 16000
 # language's pack is not installed yet.
 FALLBACK_LANGUAGE = "en"
 _PREVIEW_CHECK_BYTES = 2 * _SAMPLE_RATE * 4  # Two seconds of float32 PCM.
-_PREVIEW_REPLAY_BYTES = 3 * _PREVIEW_CHECK_BYTES
 _PREVIEW_RECHECK_LIMIT = 6 * _PREVIEW_CHECK_BYTES
-_PREVIEW_SWITCH_CONFIDENCE = 0.80
+_PREVIEW_LANGUAGE_CONFIDENCE = 0.80
 
 
 class PreviewTranscript:
@@ -71,7 +70,6 @@ class TinyASRPreview:
         self.session = None
         self._preview_language = None
         self._candidate = None
-        self._received = 0
         self._next_check = _PREVIEW_CHECK_BYTES
 
     def _start_session(self, language):
@@ -93,8 +91,8 @@ class TinyASRPreview:
         return np.asarray(np.frombuffer(body, dtype="<f4"), dtype=np.float32)
 
     def _check_language(self):
-        pcm = self._pcm(bytes(self.audio))
-        language, probability = self.engine._detect_language(pcm)
+        language, probability = self.engine._detect_language(self._pcm(bytes(self.audio)))
+        confident = language is not None and probability >= _PREVIEW_LANGUAGE_CONFIDENCE
         if self.session is None:
             # Keep the original fast start, even for a weak first guess.
             try:
@@ -103,14 +101,19 @@ class TinyASRPreview:
                 if not language or language == FALLBACK_LANGUAGE:
                     raise
                 self._start_session(FALLBACK_LANGUAGE)
-            return pcm
+            else:
+                if confident:
+                    self._next_check = None
+            return True
 
-        # The first guess can be wrong even at high confidence. Require two
-        # consecutive strong results for the same alternative, then lock it.
-        candidate = (language if probability >= _PREVIEW_SWITCH_CONFIDENCE
-                     and language != self._preview_language else None)
+        # Only a tentative preview reaches this point. Two consecutive strong
+        # results settle its language, whether they confirm it or correct it.
+        candidate = language if confident else None
         previous, self._candidate = self._candidate, candidate
         if candidate is not None and candidate == previous:
+            if candidate == self._preview_language:
+                self._next_check = None
+                return False
             try:
                 self._start_session(candidate)
             except LanguagePackRequired:
@@ -119,20 +122,20 @@ class TinyASRPreview:
                 logger.warning("could not switch TinyASR preview to %s: %s", candidate, error)
             else:
                 self._next_check = None
-                return pcm  # Replay once; the response replaces both text fields.
-        return None
+                return True  # Replay once; the response replaces both text fields.
+        return False
 
     def push(self, body):
-        pcm = None
         if self.language == AUTO_LANGUAGE and self._next_check is not None:
-            self.audio.extend(body)
-            del self.audio[:-_PREVIEW_REPLAY_BYTES]
-            self._received += len(body)
-            if self._received >= self._next_check:
-                # Schedule from the audio position rather than wall time.
-                self._next_check = self._received + _PREVIEW_CHECK_BYTES
-                pcm = self._check_language()
-                if (self._next_check is None or self._received >= _PREVIEW_RECHECK_LIMIT
+            # Keep the prefix from recording start, not the last few seconds.
+            take = min(len(body), _PREVIEW_RECHECK_LIMIT - len(self.audio))
+            self.audio.extend(body[:take])
+            if len(self.audio) >= self._next_check:
+                self._next_check = min(len(self.audio) + _PREVIEW_CHECK_BYTES, _PREVIEW_RECHECK_LIMIT)
+                if self._check_language():
+                    # Include any audio past the LID limit in the decoder feed.
+                    body = bytes(self.audio) + body[take:]
+                if (self._next_check is None or len(self.audio) == _PREVIEW_RECHECK_LIMIT
                         or self.engine._detector is None):
                     self._next_check = None
                     self.audio.clear()
@@ -141,8 +144,7 @@ class TinyASRPreview:
         elif self.session is None:
             self._start_session(self.engine._resolve_language(None, self.language))
 
-        if pcm is None:
-            pcm = self._pcm(body)
+        pcm = self._pcm(body)
         pointer = pcm.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
         events = self.engine._lib.tinyasr_session_push(self.session, pointer, len(pcm))
         return self.transcript.apply(json.loads(events))
