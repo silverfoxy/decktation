@@ -2,7 +2,7 @@ name: Build Decktation Plugin
 
 on:
   push:
-    branches: ['**']
+    branches: [master, main]
     tags: ['v*']
   pull_request:
     branches: [master, main]
@@ -16,6 +16,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   # Only the standard-library Decky bridge is tested on the loader's Python too.
@@ -53,7 +57,13 @@ jobs:
         with:
           python-version-file: '.python-version'
       - run: sudo apt-get update -qq && sudo apt-get install -y libudev-dev libusb-1.0-0-dev
+      - uses: actions/cache@v4
+        id: sdl
+        with:
+          path: /tmp/test-sdl/libSDL3.so.0
+          key: test-sdl-${{ runner.arch }}-${{ hashFiles('backend/Dockerfile', '.github/workflows/build.yml') }}
       - name: Build pinned SDL for virtual controller tests
+        if: steps.sdl.outputs.cache-hit != 'true'
         run: |
           SDL_COMMIT="$(sed -n 's/^ARG SDL_COMMIT=//p' backend/Dockerfile)"
           git init /tmp/sdl-source
@@ -65,9 +75,11 @@ jobs:
             -DSDL_VIDEO=OFF -DSDL_AUDIO=OFF -DSDL_RENDER=OFF -DSDL_GPU=OFF \
             -DSDL_CAMERA=OFF -DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF
           cmake --build /tmp/sdl-build -j2
-          echo 'DECKTATION_TEST_SDL_LIBRARY=/tmp/sdl-build/libSDL3.so.0' >> "$GITHUB_ENV"
+          install -D /tmp/sdl-build/libSDL3.so.0 /tmp/test-sdl/libSDL3.so.0
       - run: pip install pytest sentry-sdk==2.66.0 certifi==2026.1.4
       - run: pytest tests/test_gamepad_sdl.py -v
+        env:
+          DECKTATION_TEST_SDL_LIBRARY: /tmp/test-sdl/libSDL3.so.0
 
   javascript-test:
     name: Frontend, Worker, and version checks
@@ -120,6 +132,17 @@ jobs:
           curl -fL -o /tmp/decky-cli \
             https://github.com/SteamDeckHomebrew/cli/releases/download/0.0.7/decky-linux-x86_64
           chmod +x /tmp/decky-cli
+
+      # Keep tag builds from source. PR caches are scoped to the PR merge ref.
+      - uses: actions/cache@v4
+        id: native
+        if: github.ref_type != 'tag'
+        with:
+          path: ~/decktation-native
+          key: native-${{ runner.arch }}-${{ hashFiles('backend/Dockerfile', 'backend/patches/**', 'backend/prepare_runtime.py', 'backend/src/requirements.txt', 'backend/entrypoint.sh', 'scripts/ci-native-cache.py') }}
+      - name: Reuse compiled SDL and speech engines
+        if: steps.native.outputs.cache-hit == 'true'
+        run: python3 scripts/ci-native-cache.py restore
 
       - name: Build marketplace artifact
         run: sudo /tmp/decky-cli plugin build -b -t /tmp/decktation-decky-build -o build-output -s directory .
@@ -187,6 +210,10 @@ jobs:
             --artifact-url "https://github.com/${{ github.repository }}/releases/download/v${DECKTATION_VERSION}/decktation.zip" \
             --output /tmp/decktation-store.json
           python -m json.tool /tmp/decktation-store.json >/dev/null
+
+      - name: Collect native dependencies from validated package
+        if: github.ref_type != 'tag' && steps.native.outputs.cache-hit != 'true'
+        run: python3 scripts/ci-native-cache.py collect
 
       - name: Upload CI build as a direct file
         id: plugin-artifact
