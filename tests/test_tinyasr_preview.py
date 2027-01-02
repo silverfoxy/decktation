@@ -92,6 +92,108 @@ def test_preview_updates_before_disconnect_and_releases_session():
             thread.join(2)
 
 
+@pytest.fixture
+def preview_engine(monkeypatch):
+    import tinyasr_server
+
+    engine = tinyasr_server.TinyASREngine.__new__(tinyasr_server.TinyASREngine)
+    engine._preview_available = True
+    engine._detector = Mock()
+    engine._handle = Mock(return_value=1)
+    engine._lib = Mock()
+    engine._lib.tinyasr_session_new.side_effect = lambda model, language, *_: language
+
+    def update(session, *_):
+        if session == b'en':
+            events = [{'type': 'commit', 'words': [{'text': 'wrong'}]},
+                      {'type': 'partial', 'open': [{'text': 'guess'}], 'tail': []}]
+        else:
+            events = [{'type': 'partial', 'open': [{'text': 'سلام'}], 'tail': []}]
+        return json.dumps(events)
+
+    engine._lib.tinyasr_session_push.side_effect = update
+
+    class MockPCM:
+        ctypes = Mock()
+
+        def __init__(self, size):
+            self.size = size
+
+        def __len__(self):
+            return self.size
+
+    monkeypatch.setattr(tinyasr_server, 'np', SimpleNamespace(
+        asarray=lambda pcm, dtype: pcm, float32=None,
+        frombuffer=lambda body, dtype: MockPCM(len(body) // 4),
+    ))
+    return engine
+
+
+@pytest.mark.parametrize('first', [('en', 0.2), ('en', 0.95), ('', 0.0)])
+def test_auto_preview_replaces_early_wrong_guess_once(preview_engine, first):
+    preview_engine._detector.detect.side_effect = [first, ('fa', 0.55), ('fa', 0.95), ('fa', 0.95)]
+    preview = preview_engine.open_preview('auto')
+    second = b'\0' * (16000 * 4)
+    assert preview.push(second) == {'confirmed': '', 'partial': ''}
+    assert preview.push(second) == {'confirmed': 'wrong', 'partial': 'guess'}
+    for _ in range(5):
+        assert preview.push(second)['partial'] == 'guess'
+    assert preview.push(second) == {'confirmed': '', 'partial': 'سلام'}
+    assert preview_engine._lib.tinyasr_session_push.call_args.args[2] == 6 * 16000
+    preview_engine._lib.tinyasr_session_free.assert_called_once_with(b'en')
+    for _ in range(6):
+        assert preview.push(second) == {'confirmed': '', 'partial': 'سلام'}
+    assert [call.args[1] for call in preview_engine._lib.tinyasr_session_new.call_args_list] == [b'en', b'fa']
+    assert preview_engine._detector.detect.call_count == 4
+    assert preview.finish() is None
+
+
+def test_auto_preview_keeps_available_session_until_detected_pack_arrives(preview_engine):
+    from tinyasr_languages import LanguagePackRequired
+
+    preview_engine._detector.detect.return_value = ('fa', 0.95)
+    installed = False
+
+    def handle(language):
+        if language == 'fa' and not installed:
+            raise LanguagePackRequired(language)
+        return 1
+
+    preview_engine._handle.side_effect = handle
+    preview = preview_engine.open_preview('auto')
+    second = b'\0' * (16000 * 4)
+    assert preview.push(second)['partial'] == ''
+    for _ in range(7):
+        assert preview.push(second)['partial'] == 'guess'
+    preview_engine._lib.tinyasr_session_new.assert_called_once()
+    installed = True
+    assert preview.push(second)['partial'] == 'guess'
+    assert preview.push(second)['partial'] == 'سلام'
+    assert preview_engine._lib.tinyasr_session_new.call_args.args[1] == b'fa'
+    assert preview_engine._lib.tinyasr_session_push.call_args.args[2] == 6 * 16000
+
+
+def test_explicit_persian_preview_starts_without_language_detection(preview_engine):
+    preview = preview_engine.open_preview('fa')
+    assert preview.push(b'\0' * 4)['partial'] == 'سلام'
+    preview_engine._detector.detect.assert_not_called()
+    assert preview_engine._lib.tinyasr_session_new.call_args.args[1] == b'fa'
+
+
+def test_auto_preview_does_not_switch_on_alternating_evidence_or_recheck_indefinitely(preview_engine):
+    preview_engine._detector.detect.side_effect = [
+        ('en', 0.8), ('fa', 0.95), ('en', 0.95), ('fa', 0.95), ('', 0.0), ('fa', 0.95),
+        ('fa', 0.95), ('fa', 0.95),
+    ]
+    preview = preview_engine.open_preview('auto')
+    second = b'\0' * (16000 * 4)
+    assert preview.push(second)['partial'] == ''
+    for _ in range(19):
+        assert preview.push(second)['partial'] == 'guess'
+    assert preview_engine._detector.detect.call_count == 6
+    preview_engine._lib.tinyasr_session_new.assert_called_once()
+
+
 def test_commit_replaces_unstable_tail_and_preserves_join():
     from tinyasr_server import PreviewTranscript
 

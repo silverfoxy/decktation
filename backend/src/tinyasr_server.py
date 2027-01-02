@@ -27,6 +27,10 @@ _SAMPLE_RATE = 16000
 # Used when detection has no opinion, and to keep a recording when the detected
 # language's pack is not installed yet.
 FALLBACK_LANGUAGE = "en"
+_PREVIEW_CHECK_BYTES = 2 * _SAMPLE_RATE * 4  # Two seconds of float32 PCM.
+_PREVIEW_REPLAY_BYTES = 3 * _PREVIEW_CHECK_BYTES
+_PREVIEW_RECHECK_LIMIT = 6 * _PREVIEW_CHECK_BYTES
+_PREVIEW_SWITCH_CONFIDENCE = 0.80
 
 
 class PreviewTranscript:
@@ -65,35 +69,82 @@ class TinyASRPreview:
         self.language = language
         self.audio = bytearray()
         self.session = None
+        self._preview_language = None
+        self._candidate = None
+        self._received = 0
+        self._next_check = _PREVIEW_CHECK_BYTES
+
+    def _start_session(self, language):
+        model = self.engine._handle(language)
+        lib = self.engine._lib
+        error = ctypes.create_string_buffer(_ERROR_SIZE)
+        # NULL clock, greedy full-context passes, low CPU preview.
+        session = lib.tinyasr_session_new(model, language.encode(), None, 1, 1, error, len(error))
+        if not session:
+            raise RuntimeError("TinyASR preview session creation failed")
+        if self.session is not None:
+            lib.tinyasr_session_free(self.session)
+        self.session = session
+        self._preview_language = language
+        self.transcript = PreviewTranscript(language)
+
+    @staticmethod
+    def _pcm(body):
+        return np.asarray(np.frombuffer(body, dtype="<f4"), dtype=np.float32)
+
+    def _check_language(self):
+        pcm = self._pcm(bytes(self.audio))
+        language, probability = self.engine._detect_language(pcm)
+        if self.session is None:
+            # Keep the original fast start, even for a weak first guess.
+            try:
+                self._start_session(language or FALLBACK_LANGUAGE)
+            except LanguagePackRequired:
+                if not language or language == FALLBACK_LANGUAGE:
+                    raise
+                self._start_session(FALLBACK_LANGUAGE)
+            return pcm
+
+        # The first guess can be wrong even at high confidence. Require two
+        # consecutive strong results for the same alternative, then lock it.
+        candidate = (language if probability >= _PREVIEW_SWITCH_CONFIDENCE
+                     and language != self._preview_language else None)
+        previous, self._candidate = self._candidate, candidate
+        if candidate is not None and candidate == previous:
+            try:
+                self._start_session(candidate)
+            except LanguagePackRequired:
+                pass  # Keep the current preview; the final pass owns downloads.
+            except RuntimeError as error:
+                logger.warning("could not switch TinyASR preview to %s: %s", candidate, error)
+            else:
+                self._next_check = None
+                return pcm  # Replay once; the response replaces both text fields.
+        return None
 
     def push(self, body):
-        if self.session is None:
+        pcm = None
+        if self.language == AUTO_LANGUAGE and self._next_check is not None:
             self.audio.extend(body)
-            # The native session needs one language up front. In Auto, use
-            # a short prefix; full-file detection still decides the final text.
-            if self.language == AUTO_LANGUAGE and len(self.audio) < 2 * _SAMPLE_RATE * 4:
+            del self.audio[:-_PREVIEW_REPLAY_BYTES]
+            self._received += len(body)
+            if self._received >= self._next_check:
+                # Schedule from the audio position rather than wall time.
+                self._next_check = self._received + _PREVIEW_CHECK_BYTES
+                pcm = self._check_language()
+                if (self._next_check is None or self._received >= _PREVIEW_RECHECK_LIMIT
+                        or self.engine._detector is None):
+                    self._next_check = None
+                    self.audio.clear()
+            if self.session is None:
                 return {"confirmed": "", "partial": ""}
-            body = bytes(self.audio)
-            self.audio.clear()
-        pcm = np.asarray(np.frombuffer(body, dtype="<f4"), dtype=np.float32)
-        lib = self.engine._lib
-        if self.session is None:
-            language = self.engine._resolve_language(pcm, self.language)
-            try:
-                model = self.engine._handle(language)
-            except LanguagePackRequired:
-                if self.language != AUTO_LANGUAGE:
-                    raise
-                language = FALLBACK_LANGUAGE
-                model = self.engine._handle(language)
-            error = ctypes.create_string_buffer(_ERROR_SIZE)
-            # NULL clock, greedy full-context passes, low CPU preview.
-            self.session = lib.tinyasr_session_new(model, language.encode(), None, 1, 1, error, len(error))
-            if not self.session:
-                raise RuntimeError("TinyASR preview session creation failed")
-            self.transcript = PreviewTranscript(language)
+        elif self.session is None:
+            self._start_session(self.engine._resolve_language(None, self.language))
+
+        if pcm is None:
+            pcm = self._pcm(body)
         pointer = pcm.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
-        events = lib.tinyasr_session_push(self.session, pointer, len(pcm))
+        events = self.engine._lib.tinyasr_session_push(self.session, pointer, len(pcm))
         return self.transcript.apply(json.loads(events))
 
     def finish(self):
@@ -212,23 +263,26 @@ class TinyASREngine:
         self._models[path] = handle
         return handle
 
-    def _detected_language(self, samples):
-        """Detect among every language the pinned packs cover."""
-        candidates = tinyasr_candidates()
+    def _detect_language(self, samples):
+        """Return a supported language and its confidence without a fallback."""
+        if self._detector is None:
+            return None, 0.0
         try:
-            code, probability = self._detector.detect(samples, candidates)
+            code, probability = self._detector.detect(samples, tinyasr_candidates())
         except Exception as error:
             # A detector that cannot answer must not cost a recording.
-            logger.warning("language detection failed (%s); using English", error)
-            return FALLBACK_LANGUAGE
+            logger.warning("language detection failed (%s)", error)
+            return None, 0.0
         language = tinyasr_language_from_code(code) if code else None
         if language is None:
-            # No speech, or nothing the packs cover: English keeps dictation
-            # working instead of failing the recording.
-            logger.info("tinylid returned %r; using English", code)
-            return FALLBACK_LANGUAGE
+            logger.info("tinylid returned %r", code)
+            return None, 0.0
         logger.info("tinylid detected %s (p=%.3f) -> %s", code, probability, language)
-        return language
+        return language, probability
+
+    def _detected_language(self, samples):
+        language, _ = self._detect_language(samples)
+        return language or FALLBACK_LANGUAGE
 
     def _resolve_language(self, samples, language):
         requested = (language or self._language or AUTO_LANGUAGE).lower()
