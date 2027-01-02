@@ -30,7 +30,7 @@ FALLBACK_LANGUAGE = "en"
 
 
 class PreviewTranscript:
-    """Accumulate commits, replace partials, and keep only the visible tail."""
+    """Accumulate commits, replace partials, and retain the full native transcript."""
 
     def __init__(self, language):
         self.confirmed = ""
@@ -44,16 +44,19 @@ class PreviewTranscript:
                 if text and not self.no_space and not word.get("join"):
                     text += " "
                 text += piece
-        return text[-256:]
+        return text
 
     def apply(self, events):
         for event in events:
             if event["type"] == "commit":
                 self.confirmed = self._append(self.confirmed, event["words"])
                 self.partial = ""
+            elif event["type"] == "replace":
+                self.confirmed = self._append("", event["words"])
+                self.partial = ""
             elif event["type"] == "partial":
                 self.partial = self._append("", event["open"] + event["tail"])
-        return {"confirmed": self.confirmed, "partial": self.partial}
+        return {"confirmed": self.confirmed[-256:], "partial": self.partial[-256:]}
 
 
 class TinyASRPreview:
@@ -91,7 +94,15 @@ class TinyASRPreview:
             self.transcript = PreviewTranscript(language)
         pointer = pcm.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
         events = lib.tinyasr_session_push(self.session, pointer, len(pcm))
-        return self.transcript.apply(json.loads(events) if events else [])
+        return self.transcript.apply(json.loads(events))
+
+    def finish(self):
+        # Auto prefix LID is only a preview; file LID examines the recording.
+        if self.session is None or self.language == AUTO_LANGUAGE:
+            return None
+        events = self.engine._lib.tinyasr_session_finish(self.session)
+        self.transcript.apply(json.loads(events))
+        return self.transcript.confirmed
 
     def close(self):
         if self.session is not None:
@@ -138,6 +149,7 @@ class TinyASREngine:
         for name, result, args in (
             ("tinyasr_session_new", c_void, [c_void, c_char, c_void, ctypes.c_uint32, ctypes.c_int, c_void, c_size]),
             ("tinyasr_session_push", c_char, [c_void, c_float_p, c_size]),
+            ("tinyasr_session_finish", c_char, [c_void]),
             ("tinyasr_session_free", None, [c_void]),
         ):
             function = getattr(self._lib, name, None)

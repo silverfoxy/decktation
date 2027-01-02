@@ -55,19 +55,34 @@ class LivePreview:
         self.language = language
         self.prepare = prepare
         self.publish = publish
-        self.audio = queue.Queue(maxsize=64)
+        # Short PortAudio blocks can arrive hundreds of times per second.
+        # Queue references (not audio copies) across transient decode stalls.
+        self.audio = queue.Queue(maxsize=4096)
+        self.finishing = threading.Event()
+        self.final_text = None
         self.stopped = threading.Event()
         self._publish_lock = threading.Lock()
         self._closed = False
         self.thread = threading.Thread(target=self._run, name="tinyasr-preview", daemon=True)
 
     def offer(self, audio):
-        if not self.stopped.is_set():
+        if not (self.stopped.is_set() or self.finishing.is_set()):
             try:
                 self.audio.put_nowait(audio)
             except queue.Full:
-                # A discontinuous preview is worse than the plain indicator.
+                # The full capture remains available, but this stream lost audio.
                 self.stopped.set()
+
+    def finish(self):
+        """After capture stops, drain the tee and return native final text or None."""
+        if self.stopped.is_set() or self.thread.ident is None:
+            return None
+        self.finishing.set()
+        self.thread.join(12)
+        if self.thread.is_alive() or self.final_text is None:
+            self.close()
+            return None
+        return self.final_text
 
     def close(self):
         self.stopped.set()
@@ -84,27 +99,48 @@ class LivePreview:
             logger.debug("TinyASR preview overlay unavailable")
 
     def _run(self):
-        connection = http.client.HTTPConnection(self.url.hostname, self.url.port, timeout=2)
+        connection = http.client.HTTPConnection(self.url.hostname, self.url.port, timeout=8)
+        sent = 0
         try:
             while not self.stopped.is_set():
-                body = self.prepare(self.audio, self.stopped)
-                if not body or self.stopped.is_set():
-                    continue
-                connection.request("POST", "/preview", body, {"X-Language": self.language})
-                response = connection.getresponse()
-                if response.status != 200:
+                body = self.prepare(self.audio, self.stopped, self.finishing)
+                if self.stopped.is_set():
+                    break
+                if not body and self.finishing.is_set() and self.audio.empty():
+                    if sent:
+                        connection.request("POST", "/preview/finish", b"", {
+                            "X-Language": self.language, "X-Audio-Bytes": str(sent),
+                        })
+                        response = connection.getresponse()
+                        if response.status == 200:
+                            text = json.loads(response.read())["text"]
+                            if isinstance(text, str) and text.strip():
+                                self.final_text = text
                     return
-                update = json.loads(response.read(8192))
-                with self._publish_lock:
-                    if not self.stopped.is_set():
-                        self._publish(update["confirmed"], update["partial"])
+                for offset in range(0, len(body), 64000):
+                    if self.stopped.is_set():
+                        return
+                    chunk = body[offset:offset + 64000]
+                    connection.request("POST", "/preview", chunk, {"X-Language": self.language})
+                    # A fresh connection would start over and lose the prefix.
+                    connection.auto_open = 0
+                    response = connection.getresponse()
+                    if response.status != 200:
+                        logger.debug("TinyASR live chunk rejected: HTTP %s", response.status)
+                        return
+                    update = json.loads(response.read())
+                    sent += len(chunk)
+                    with self._publish_lock:
+                        if not (self.stopped.is_set() or self.finishing.is_set()):
+                            self._publish(update["confirmed"], update["partial"])
         except Exception:
-            logger.debug("TinyASR preview unavailable")
+            logger.debug("TinyASR preview unavailable", exc_info=True)
         finally:
             self.stopped.set()
             connection.close()
             with self._publish_lock:
                 if not self._closed:
+                    self._closed = True
                     self._publish("", "")
 
 

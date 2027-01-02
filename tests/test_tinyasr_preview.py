@@ -2,8 +2,51 @@ import http.client
 import json
 import threading
 import queue
+from types import SimpleNamespace
+from urllib.parse import urlsplit
+from unittest.mock import Mock
+
+import pytest
 
 from tinyasr_server import make_server
+
+
+@pytest.mark.parametrize('language, preset, native_final, expected, finalizes', [
+    ('en', {}, 'i am\nready period', 'I am ready.', True),
+    ('en', {}, None, 'full recording', True),
+    ('auto', {}, 'unexpected', 'full recording', False),
+    ('fr', {}, 'unexpected', 'full recording', False),
+    ('en', {'hotwords': ['Azeroth']}, 'unexpected', 'full recording', False),
+    ('en', {'whisper_prompt': 'Game chat'}, 'unexpected', 'full recording', False),
+])
+def test_recording_release_queues_only_compatible_final_text(language, preset, native_final,
+                                                        expected, finalizes):
+    from wow_voice_chat import TINYASR_MODEL, WoWVoiceChat
+
+    service = WoWVoiceChat(lazy_load=True, model_size=TINYASR_MODEL['id'], review_mode=True,
+                          spoken_punctuation=True, transcription_language=language)
+    service.preset = preset
+    worker_url = 'http://127.0.0.1:1'
+    service.whisper_worker = SimpleNamespace(url=worker_url)
+    service.recording_stream = Mock()
+    service.is_recording = True
+    service.audio_queue.put([0.1, 0.2])
+    service.transcribe_audio = Mock(return_value='full recording')
+    service.queue_transcription = Mock()
+    preview = Mock(language='en', url=urlsplit(worker_url))
+
+    def finish():
+        assert service.recording_stream is None, 'must stop capture before draining'
+        return native_final
+
+    preview.finish.side_effect = finish
+    service._live_preview = preview
+    service.stop_recording()
+    assert preview.finish.called == finalizes
+    assert service.transcribe_audio.called == (expected == 'full recording')
+    assert service.queue_transcription.call_args.args[0] == expected
+    assert service.last_transcription == expected
+    preview.close.assert_called_once()
 
 
 def test_preview_updates_before_disconnect_and_releases_session():
@@ -59,6 +102,18 @@ def test_commit_replaces_unstable_tail_and_preserves_join():
     }
 
 
+def test_native_commits_preserve_prefix_beyond_visible_tail():
+    from tinyasr_server import PreviewTranscript
+
+    transcript = PreviewTranscript('en')
+    first = 'first ' + 'x' * 300
+    update = transcript.apply([{'type': 'commit', 'words': [{'text': first}]}])
+    assert update['confirmed'] == 'x' * 256
+    assert transcript.confirmed == first
+    transcript.apply([{'type': 'replace', 'words': [{'text': 'Native formatted text'}]}])
+    assert transcript.confirmed == 'Native formatted text'
+
+
 def test_audio_feed_disables_only_preview_when_consumer_falls_behind():
     from resident_whisper import LivePreview
 
@@ -72,7 +127,17 @@ def test_audio_feed_disables_only_preview_when_consumer_falls_behind():
     assert preview.audio.qsize() == preview.audio.maxsize
 
 
-def test_release_does_not_wait_for_in_flight_preview_or_publish_its_reply():
+def test_short_native_stall_does_not_drop_high_cadence_callbacks():
+    from resident_whisper import LivePreview
+
+    preview = LivePreview('http://127.0.0.1:1', 'en', None, None)
+    # A burst of 128-frame callbacks can arrive during a single decode.
+    for _ in range(200):
+        preview.offer(bytes(128 * 2))
+    assert not preview.stopped.is_set()
+
+
+def test_release_drains_in_flight_preview_and_uses_only_native_final():
     from resident_whisper import LivePreview
 
     processing = threading.Event()
@@ -80,10 +145,17 @@ def test_release_does_not_wait_for_in_flight_preview_or_publish_its_reply():
     freed = threading.Event()
 
     class Preview:
+        chunks = []
+
         def push(self, body):
+            self.chunks.append(body)
             processing.set()
             release_reply.wait(5)
             return {'confirmed': '', 'partial': 'too late'}
+
+        def finish(self):
+            assert self.chunks == [b'\0' * 6400, b'\1' * 4]
+            return 'native final'
 
         def close(self):
             freed.set()
@@ -94,7 +166,7 @@ def test_release_does_not_wait_for_in_flight_preview_or_publish_its_reply():
 
     updates = []
 
-    def prepare(audio, stopped):
+    def prepare(audio, stopped, finishing):
         try:
             return audio.get(timeout=0.1)
         except queue.Empty:
@@ -107,13 +179,18 @@ def test_release_does_not_wait_for_in_flight_preview_or_publish_its_reply():
                               lambda *text: updates.append(text))
         preview.thread.start()
         try:
-            preview.offer(b'\0' * 4)
+            preview.offer(b'\0' * 6400)
             assert processing.wait(2)
-            preview.close()
-            assert not freed.is_set()
+            preview.offer(b'\1' * 4)
+            result = []
+            finish_done = threading.Thread(target=lambda: result.append(preview.finish()))
+            finish_done.start()
+            assert preview.finishing.wait(2)
             release_reply.set()
+            finish_done.join(3)
+            assert result == ['native final']
             assert freed.wait(2)
-            assert updates == [('', '')]
+            assert updates and all(update == ('', '') for update in updates)
         finally:
             release_reply.set()
             preview.close()

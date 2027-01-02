@@ -925,21 +925,24 @@ class WoWVoiceChat:
                 len(audio_input) / self.whisper_sample_rate,
                 time.monotonic() - started, text.strip(),
             )
-            # whisper-server wraps longer output into multiple lines. Chat
-            # injection intentionally rejects control characters; convert
-            # only presentation line breaks to spaces at this boundary.
-            text = re.sub(r"[ \t]*[\r\n]+[ \t]*", " ", text).strip()
-            text = _remove_audio_cues(text)
-            text = _capitalize_standalone_i(text)
-            if self._effective_transcription_language() in (None, "en"):
-                text = _replace_spoken_slash_command(
-                    text, self._spoken_punctuation_active(), self.preset.get("spoken_command_aliases")
-                )
-            if self._spoken_punctuation_active() and not (
-                isinstance(text, _TranscriptionText) and text.slash_command
-            ):
-                text = _replace_spoken_punctuation(text)
-            return text
+            return self._postprocess_transcription(text)
+
+    def _postprocess_transcription(self, text):
+        # whisper-server wraps longer output into multiple lines. Chat
+        # injection intentionally rejects control characters; convert
+        # only presentation line breaks to spaces at this boundary.
+        text = re.sub(r"[ \t]*[\r\n]+[ \t]*", " ", text).strip()
+        text = _remove_audio_cues(text)
+        text = _capitalize_standalone_i(text)
+        if self._effective_transcription_language() in (None, "en"):
+            text = _replace_spoken_slash_command(
+                text, self._spoken_punctuation_active(), self.preset.get("spoken_command_aliases")
+            )
+        if self._spoken_punctuation_active() and not (
+            isinstance(text, _TranscriptionText) and text.slash_command
+        ):
+            text = _replace_spoken_punctuation(text)
+        return text
 
     def _transcribe_whisper(self, audio_input, initial_prompt, hotwords):
         """Transcribe with the active worker, retrying once on CPU after GPU failure."""
@@ -1298,7 +1301,10 @@ class WoWVoiceChat:
         self.audio_queue.put(audio)
         preview = self._live_preview
         if preview is not None:
-            preview.offer(audio)
+            if getattr(status, "input_overflow", False):
+                preview.stopped.set()
+            else:
+                preview.offer(audio)
 
     def _start_live_preview(self, enabled):
         worker = self.whisper_worker
@@ -1308,21 +1314,22 @@ class WoWVoiceChat:
             return
         source_rate = self.sample_rate
 
-        def prepare(audio, stopped):
+        def prepare(audio, stopped, finishing):
             blocks = []
             frames = 0
             while frames < source_rate // 4 and not stopped.is_set():
                 try:
                     block = audio.get(timeout=0.1)
                 except queue.Empty:
+                    if finishing.is_set() and audio.empty():
+                        break
                     continue
                 blocks.append(block)
                 frames += len(block)
-            if stopped.is_set():
+            if stopped.is_set() or not blocks:
                 return b""
             pcm = self._prepare_audio(np.concatenate(blocks), source_rate)
-            # The loopback protocol accepts at most one second per request.
-            return pcm[:16000].astype("<f4", copy=False).tobytes()
+            return pcm.astype("<f4", copy=False).tobytes()
 
         self._live_preview = LivePreview(worker.url, self._effective_transcription_language(),
                                          prepare, self.overlay_preview)
@@ -1331,6 +1338,32 @@ class WoWVoiceChat:
     def _stop_live_preview(self):
         if self._live_preview is not None:
             self._live_preview.close()
+            self._live_preview = None
+
+    def _finish_live_preview(self):
+        preview = self._live_preview
+        if preview is None:
+            return None
+        self._live_preview = None
+        try:
+            with self.model_lock:
+                language = self._effective_transcription_language()
+                # Auto needs whole-clip language detection. The pinned live
+                # decoder biases only its re-decodes, not all file passes;
+                # keep the file path when the current profile needs context.
+                if (self.model_size != TINYASR_MODEL["id"] or language == AUTO_LANGUAGE
+                        or language != preview.language or not self.whisper_worker
+                        or self.whisper_worker.url != preview.url.geturl()):
+                    return None
+                self.load_context()
+                if any(self.build_prompt_from_context()):
+                    return None
+                text = preview.finish()
+                if text is not None:
+                    self.last_transcription_language = language
+                    return self._postprocess_transcription(text)
+        finally:
+            preview.close()
 
     def _input_stream_settings(self):
         """Choose a supported input format, preferring mono when available."""
@@ -1744,7 +1777,6 @@ class WoWVoiceChat:
             completion_state = "transcribed"
             try:
                 self.is_recording = False
-                self._stop_live_preview()
                 with self._pending_lock:
                     generation = self._draft_generation
 
@@ -1789,10 +1821,10 @@ class WoWVoiceChat:
                     print("No audio recorded")
                     return
 
-                audio = np.concatenate(audio_data, axis=0)
-
                 print("Transcribing...")
-                text = self.transcribe_audio(audio)
+                text = self._finish_live_preview()
+                if text is None:
+                    text = self.transcribe_audio(np.concatenate(audio_data, axis=0))
                 print(f"Transcribed: {text}")
 
                 # Store last transcription result
@@ -1805,6 +1837,7 @@ class WoWVoiceChat:
                 completion_state = "error"
                 raise
             finally:
+                self._stop_live_preview()
                 self.is_transcribing = False
                 self._recording_transition(completion_state)
 

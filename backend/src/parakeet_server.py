@@ -125,6 +125,8 @@ def make_server(engine, host, port, *, context_fields=False, live_preview=False)
                 self._reply(404, {"error": "not found"})
 
         preview = None
+        preview_language = None
+        preview_bytes = 0
 
         def finish(self):
             try:
@@ -137,16 +139,21 @@ def make_server(engine, host, port, *, context_fields=False, live_preview=False)
             finally:
                 super().finish()
 
-        def _preview(self):
+        def _preview(self, final=False):
             # Keep exactly one optional session. Its lifetime is the connection,
             # including when the client vanishes or stops sending chunks.
-            self.connection.settimeout(5)
+            self.connection.settimeout(15)
             try:
                 language = self.headers.get("X-Language")
                 if not language or self.headers.get("Origin"):
                     raise ValueError("not a resident preview client")
                 length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= TARGET_RATE * 4 or length % 4:
+                if final:
+                    if (length or self.preview is None or language != self.preview_language
+                            or int(self.headers.get("X-Audio-Bytes", "0")) != self.preview_bytes
+                            or self.preview_bytes < MIN_SAMPLES * 4):
+                        raise ValueError("incomplete preview session")
+                elif not 0 < length <= TARGET_RATE * 4 or length % 4:
                     raise ValueError("invalid preview chunk size")
                 body = self.rfile.read(length)
                 if len(body) != length:
@@ -164,10 +171,18 @@ def make_server(engine, host, port, *, context_fields=False, live_preview=False)
                             raise RuntimeError("preview busy")
                         try:
                             self.preview = engine.open_preview(language)
+                            self.preview_language = language
                         except BaseException:
                             preview_slot.release()
                             raise
-                    result = self.preview.push(body)
+                    if language != self.preview_language:
+                        raise ValueError("preview language changed")
+                    if final:
+                        self.close_connection = True
+                        result = {"text": self.preview.finish()}
+                    else:
+                        result = self.preview.push(body)
+                        self.preview_bytes += length
                 finally:
                     engine_lock.release()
             except Exception:
@@ -177,8 +192,8 @@ def make_server(engine, host, port, *, context_fields=False, live_preview=False)
             self._reply(200, result)
 
         def do_POST(self):
-            if live_preview and self.path == "/preview":
-                self._preview()
+            if live_preview and self.path in ("/preview", "/preview/finish"):
+                self._preview(final=self.path == "/preview/finish")
                 return
             if self.path != "/inference":
                 self._reply(404, {"error": "not found"})
