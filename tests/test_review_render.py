@@ -120,6 +120,7 @@ def test_recording_card_wraps_and_keeps_latest_lines_without_review_controls(mon
 
 def test_live_card_and_fallback_never_acknowledge_but_final_review_does(monkeypatch, tmp_path):
     import json
+    import os
     from pathlib import Path
     import runpy
     import sys
@@ -127,12 +128,12 @@ def test_live_card_and_fallback_never_acknowledge_but_final_review_does(monkeypa
     from gi import repository
     import overlay_render
 
-    # Use the real overlay draw callback without a display server or GTK window.
+    # Exercise state-file polling and Cairo drawing without a display server.
     script = Path(overlay_render.__file__).with_name('recording_overlay.py')
     state_file = tmp_path / 'state'
     ack = tmp_path / 'ack' / 'status'
     ack.parent.mkdir()
-    monkeypatch.setattr(sys, 'argv', [str(script), str(state_file), '0'])
+    monkeypatch.setattr(sys, 'argv', [str(script), str(state_file), str(os.getpid())])
     monkeypatch.setattr(gi, 'require_version', lambda *_: None)
     for name in ('Gdk', 'GdkX11', 'GLib', 'Gtk'):
         monkeypatch.setattr(repository, name, SimpleNamespace(Window=object), raising=False)
@@ -145,26 +146,72 @@ def test_live_card_and_fallback_never_acknowledge_but_final_review_does(monkeypa
         original(ctx, layout, *args)
 
     monkeypatch.setattr(overlay_render, 'paint_text', capture)
-    window = SimpleNamespace(mode='compact', phase=0, state={'live_preview': ('hello', 'world')},
+    # This already mapped surface has no hide/remap/resize methods: polling
+    # any visible phase must only redraw it in place.
+    window = SimpleNamespace(mode='compact', last_state='compact', phase=0,
+                             get_visible=lambda: True, queue_draw=lambda: None,
                              get_allocation=lambda: SimpleNamespace(width=1280, height=800),
                              focused_app=lambda: 123)
-    indicator.draw_indicator(window, None, canvas()[1])
+
+    def render(mode, **state):
+        painted.clear()
+        state_file.write_text(json.dumps(dict(state, mode=mode)))
+        assert indicator.tick(window)
+        indicator.draw_indicator(window, None, canvas()[1])
+
+    render('compact', live_preview=('hello', 'world'))
     assert painted == ['Recording…', 'hello world']
     assert not ack.exists()
 
-    window.state = {}  # Failed/unavailable preview falls back to the recording pill.
-    painted.clear()
-    indicator.draw_indicator(window, None, canvas()[1])
-    assert not painted and not ack.exists()
-
-    window.mode = 'transcribing'
-    indicator.draw_indicator(window, None, canvas()[1])
+    render('transcribing', live_preview=('hello', 'world'))
+    assert painted == ['Finalizing…', 'hello world']
     assert not ack.exists()
 
-    window.mode = 'review'
-    window.state = {'id': 'final', 'text': 'Final file transcript'}
-    indicator.draw_indicator(window, None, canvas()[1])
+    render('compact')  # Unavailable preview falls back to the recording pill.
+    assert not painted and not ack.exists()
+
+    render('transcribing')
+    assert not ack.exists()
+
+    render('review', id='final', text='Final file transcript', live_card=True)
     assert 'Final file transcript' in painted
     assert any(text.startswith('Tap ') for text in painted)
     observed = json.loads(ack.read_text())
     assert (observed['id'], observed['ready'], observed['focus_app']) == ('final', True, 123)
+
+
+@pytest.mark.parametrize('size', [(1280, 800), (1920, 1080), (800, 1280)])
+def test_live_card_keeps_ink_bounds_and_text_origins_through_release(monkeypatch, size):
+    import overlay_render
+
+    origins = {}
+    original = overlay_render.paint_text
+
+    def capture(ctx, layout, x, y, *args):
+        origins[layout.get_text()] = (x, y)
+        original(ctx, layout, x, y, *args)
+
+    monkeypatch.setattr(overlay_render, 'paint_text', capture)
+
+    def render(**state):
+        surface = cairo.RecordingSurface(cairo.CONTENT_COLOR_ALPHA, None)
+        origins.clear()
+        ready = draw_review(cairo.Context(surface), *size, state, now=1000)
+        return surface.ink_extents(), dict(origins), ready
+
+    bounds, live, ready = render(mode='recording', live_preview=('hello world', ''))
+    assert not ready
+    for mode, header in [('review', 'Review transcription'), ('countdown', 'Sending in 3s')]:
+        final_bounds, final, ready = render(mode=mode, live_card=True, text='hello world', deadline=1003)
+        assert final_bounds == bounds
+        assert ready
+        assert final['hello world'] == live['hello world']
+        assert final[header] == live['Recording…']
+        assert any(hint.startswith(('Tap ', 'Press ')) for hint in final)
+    frozen_bounds, frozen, ready = render(mode='finalizing', live_preview=('hello world', ''))
+    assert frozen_bounds == bounds
+    assert not ready
+    assert frozen == {'Finalizing…': live['Recording…'], 'hello world': live['hello world']}
+    long_bounds, _, ready = render(mode='review', live_card=True, text='Long final text ' * 100)
+    assert long_bounds == bounds
+    assert not ready

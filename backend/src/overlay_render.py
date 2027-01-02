@@ -48,7 +48,9 @@ def draw_review(ctx, width, height, state, now=None):
     ctx.save()
     # Measure at the actual render scale so truncation matches what is displayed.
     ctx.scale(scale, scale)
-    recording = state.get('mode') == 'recording'
+    mode = state.get('mode')
+    recording = mode in ('recording', 'finalizing')
+    live_card = recording or state.get('live_card')
     if recording:
         confirmed, partial = (' '.join(text.split()) for text in state['live_preview'])
         prefix = confirmed + (' ' if confirmed and partial else '')
@@ -82,7 +84,17 @@ def draw_review(ctx, width, height, state, now=None):
         note = 'Typing failed · Check game focus, then retry in Decktation'
     note_layout = layout_text(ctx, note, 16) if note and not recording else None
     note_height = note_layout.get_pixel_size()[1] + 14 if note_layout else 0
-    card_height = (94 if recording else 134) + body_height + note_height
+    if live_card:
+        # Reserve the same transcript, note, and controls slots before there
+        # is a draft. Wrapping or a final review note must not move the card.
+        body_slot = layout_text(ctx, '\n'.join(['Ag'] * MAX_LINES)).get_pixel_size()[1]
+        note_height = layout_text(ctx, 'Ag\nAg', 16).get_pixel_size()[1] + 14
+        if note_layout:
+            note_layout.set_height(-2)
+            note_layout.set_ellipsize(Pango.EllipsizeMode.END)
+    else:
+        body_slot = body_height
+    card_height = 134 + body_slot + note_height
     x = (width / scale - CARD_WIDTH) / 2
     y = height / scale - card_height - 48
     ctx.translate(x, y)
@@ -93,20 +105,19 @@ def draw_review(ctx, width, height, state, now=None):
     ctx.set_line_width(1)
     ctx.stroke()
     if recording:
-        ctx.arc(33, 34, 5, 0, math.tau)
-        ctx.set_source_rgb(0.98, 0.35, 0.45)
-        ctx.fill()
-        paint_text(ctx, layout_text(ctx, 'Recording…', 18, 340, True), 47, 23)
+        header = 'Recording…' if mode == 'recording' else 'Finalizing…'
+    else:
+        header = 'Sending…' if state.get('sending') else 'Review transcription'
+    if mode == 'countdown' and not state.get('sending'):
+        remaining = max(0, (state.get('deadline') or now) - now)
+        header = f'{"Typing" if state.get("manual") else "Sending"} in {math.ceil(remaining)}s'
+    paint_text(ctx, layout_text(ctx, header, 18, 340, True), 28, 23, (0.65, 0.82, 0.98))
+    if recording:
         ctx.rectangle(28, 66, TEXT_WIDTH, body_height)
         ctx.clip()
         paint_text(ctx, body, 28, 66 - body_top)
         ctx.restore()
         return False
-    header = 'Sending…' if state.get('sending') else 'Review transcription'
-    if state.get('mode') == 'countdown' and not state.get('sending'):
-        remaining = max(0, (state.get('deadline') or now) - now)
-        header = f'{"Typing" if state.get("manual") else "Sending"} in {math.ceil(remaining)}s'
-    paint_text(ctx, layout_text(ctx, header, 18, 340, True), 28, 23, (0.65, 0.82, 0.98))
     destination = layout_text(ctx, state.get('destination', ''), 16, 170)
     destination.set_height(-1)
     destination.set_ellipsize(Pango.EllipsizeMode.END)
@@ -117,7 +128,7 @@ def draw_review(ctx, width, height, state, now=None):
         paint_text(ctx, layout_text(ctx, language, 13, 170), 402, 45, (0.58, 0.64, 0.72))
     paint_text(ctx, body, 28, 66)
     if note_layout:
-        paint_text(ctx, note_layout, 28, 66 + body_height + 14, (0.95, 0.70, 0.48) if error else (0.72, 0.77, 0.82))
+        paint_text(ctx, note_layout, 28, 66 + body_slot + 14, (0.95, 0.70, 0.48) if error else (0.72, 0.77, 0.82))
     binding = state.get('binding', 'PTT')
     label = state.get('action', 'Send').lower()
     if state.get('mode') == 'countdown':

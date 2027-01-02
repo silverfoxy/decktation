@@ -12,7 +12,7 @@ from recording_overlay_manager import RecordingOverlay
 
 
 @pytest.mark.parametrize("outcome", [
-    "review", "countdown", "fallback", "empty", "stale", "no_send", "error", "non_live",
+    "review", "countdown", "fallback", "empty", "stale", "no_send", "error", "non_live", "preview_reset",
 ])
 def test_stop_rpc_keeps_live_card_until_finalization_finishes(tmp_path, monkeypatch, outcome):
     import wow_voice_chat
@@ -41,8 +41,12 @@ def test_stop_rpc_keeps_live_card_until_finalization_finishes(tmp_path, monkeypa
     overlay.show("compact")
     if outcome != "non_live":
         overlay.set_live_preview("live", "guess")
+    if outcome == "preview_reset":
+        overlay.set_live_preview("", "")
     state_file = tmp_path / "state"
-    live = state_file.read_text()
+    live = json.loads(state_file.read_text())
+    if outcome == "preview_reset":
+        assert live["live_preview"] == ["", ""]
     finalizing = threading.Event()
     release = threading.Event()
 
@@ -67,10 +71,11 @@ def test_stop_rpc_keeps_live_card_until_finalization_finishes(tmp_path, monkeypa
             if outcome == "non_live":
                 assert json.loads(state_file.read_text()) == {"mode": "transcribing"}
             else:
-                assert state_file.read_text() == live
+                frozen = dict(live, mode="transcribing")
+                assert json.loads(state_file.read_text()) == frozen
                 overlay.set_live_preview("", "")
                 overlay.set_live_preview("late", "partial")
-                assert state_file.read_text() == live
+                assert json.loads(state_file.read_text()) == frozen
             assert service.pending_snapshot() is None
             assert service._pending_timer is None
             assert not overlay.preview_ready("old-draft")
@@ -85,12 +90,15 @@ def test_stop_rpc_keeps_live_card_until_finalization_finishes(tmp_path, monkeypa
         asyncio.run(stop())
         state = json.loads(state_file.read_text())
         assert overlay.process is process
-        if outcome in {"review", "countdown", "fallback", "non_live"}:
+        if outcome in {"review", "countdown", "fallback", "non_live", "preview_reset"}:
             draft = service.pending_snapshot()
             assert state["id"] == draft["id"]
             assert state["mode"] == ("countdown" if outcome == "countdown" else "review")
             assert state["text"] == "final text"
             assert "live_preview" not in state
+            assert state.get("live_card", False) == (outcome != "non_live")
+            plugin._pending_changed(draft)
+            assert json.loads(state_file.read_text()).get("live_card", False) == (outcome != "non_live")
             assert bool(state["deadline"]) == (outcome == "countdown")
             assert service.cancel_pending(draft["id"])
             assert json.loads(state_file.read_text()) == {"mode": "hidden"}

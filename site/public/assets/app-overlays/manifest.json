@@ -34,7 +34,7 @@
     }
   },
   "sources": {
-    "backend/src/overlay_render.py": "738d300fac2d8043ce35f80793f5789c4456e58a9794aa1d9c01dbb19a5fef41",
+    "backend/src/overlay_render.py": "9ef67b1065c04214d58911347f5ab125beabda524ca71a253cbe4ed38be9bb8c",
     "scripts/export_website_overlays.py": "ce2fb791e95f1c51a397d976599cc373ff586b90856e85e6e980c9e0bdd749b8"
   },
   "spriteSha256": "88b0438060cb3b0110ec3d977ffb6d12959fd7d92b90065ede53ed6a317750c1"

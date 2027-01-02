@@ -210,8 +210,9 @@ class Indicator(Gtk.Window):
             except OSError:
                 pass
             return False
-        if self.mode == "compact" and self.state.get("live_preview"):
-            draw_review(ctx, width, height, {**self.state, "mode": "recording"})
+        if self.mode in {"compact", "transcribing"} and self.state.get("live_preview"):
+            mode = "recording" if self.mode == "compact" else "finalizing"
+            draw_review(ctx, width, height, {**self.state, "mode": mode})
             return False  # Display only: never write a review acknowledgement.
         # Gamescope can scale this surface independently of the game resolution.
         # Use current allocation and proportional dimensions, including after docking.

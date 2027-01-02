@@ -140,14 +140,10 @@ class RecordingOverlay:
         self._write_label()
         state_file = self.directory / "state"
         temp_file = self.directory / "state.new"
-        # While finalizing, keep drawing the same display-only card. The
-        # manager still enters transcribing, which freezes live updates.
-        if state == "transcribing" and self.live_preview:
-            state = "compact"
         payload = dict(self.preview) if self.preview and state in ("review", "countdown", "result") else {"mode": state}
         if self.status and state in ("compact", "transcribing"):
             payload["status"] = self.status
-        if self.live_preview and state == "compact":
+        if self.live_preview and state in ("compact", "transcribing"):
             payload["live_preview"] = self.live_preview
         temp_file.write_text(json.dumps(payload, ensure_ascii=False) + "\n")
         os.chmod(temp_file, 0o644)
@@ -182,7 +178,9 @@ class RecordingOverlay:
         with self.lock:
             if not self.enabled or self.desired_state != "compact":
                 return
-            preview = (confirmed, partial) if confirmed or partial else None
+            # A decoder reset can clear the words but should not collapse an
+            # already visible card back into the pill.
+            preview = (confirmed, partial) if confirmed or partial or self.live_preview else None
             if preview != self.live_preview:
                 self.live_preview = preview
                 if self.directory:
@@ -245,7 +243,15 @@ class RecordingOverlay:
 
     def show_preview(self, draft, binding):
         with self.lock:
+            # Keep the live layout for updates to this draft (e.g. sending),
+            # even after show() has discarded the tentative transcript.
+            live_card = self.live_preview or (
+                self.preview and self.preview.get("id") == draft["id"]
+                and self.preview.get("live_card")
+            )
             self.preview = dict(draft, binding=binding, cancel_progress=0)
+            if live_card:
+                self.preview["live_card"] = True
             self.show(draft["mode"])
 
     def set_send_block_reason(self, reason):

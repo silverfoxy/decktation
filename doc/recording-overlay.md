@@ -18,9 +18,11 @@ newest lines visible as you speak. It has no review or send controls.
 Confirmed words are brighter than the provisional text,
 which can change. Auto language uses about two seconds of audio before opening
 the live session. If preview is unavailable, recording continues with the
-normal pill. On release, the preview disappears and the normal file
-transcription runs over the entire recording; only that result can be reviewed
-or sent.
+normal pill. On release, the same card keeps the last preview in place and
+shows **Finalizing…** while recognition finishes. The final draft replaces the
+preview without moving or resizing the card; the existing review or countdown
+prompts appear in the space reserved below the transcript. Only the final
+result can be reviewed or sent.
 
 A JSON state file switches the indicator between recording, transcribing,
 review, countdown, a brief result, and hidden without relaunching it. Review
