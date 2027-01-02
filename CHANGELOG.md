@@ -7,6 +7,17 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.5.2] - 2027-01-02
+
+### Added
+
+- TinyASR shows live transcription in the overlay while you hold push-to-talk.
+  The popup grows with the text and becomes the final review or send countdown
+  in place when you release.
+- TinyASR Auto Detect rechecks the audio as you speak. If the detected language
+  changes, the overlay replaces the whole preview rather than mixing text from
+  different recognition languages.
+
 ## [0.5.1] - 2026-12-31
 
 ### Added
@@ -580,7 +591,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - Initial packaged release of Decktation for Decky Loader.
 
-[Unreleased]: https://github.com/silverfoxy/decktation/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/silverfoxy/decktation/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/silverfoxy/decktation/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/silverfoxy/decktation/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/silverfoxy/decktation/compare/v0.4.0...v0.5.0
 [0.3.31]: https://github.com/silverfoxy/decktation/compare/v0.3.30...v0.3.31
