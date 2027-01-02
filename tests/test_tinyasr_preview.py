@@ -19,10 +19,14 @@ from tinyasr_server import make_server
     ('en', {'hotwords': ['Azeroth']}, 'unexpected', 'full recording', False),
     ('en', {'whisper_prompt': 'Game chat'}, 'unexpected', 'full recording', False),
 ])
-def test_recording_release_queues_only_compatible_final_text(language, preset, native_final,
-                                                        expected, finalizes):
+def test_recording_release_queues_only_compatible_final_text(monkeypatch, language, preset,
+                                                             native_final, expected, finalizes):
+    import wow_voice_chat
     from wow_voice_chat import TINYASR_MODEL, WoWVoiceChat
 
+    # The unit runner may have no NumPy; the native smoke uses the real library.
+    monkeypatch.setattr(wow_voice_chat, 'np', SimpleNamespace(
+        concatenate=lambda blocks, axis: [sample for block in blocks for sample in block]))
     service = WoWVoiceChat(lazy_load=True, model_size=TINYASR_MODEL['id'], review_mode=True,
                           spoken_punctuation=True, transcription_language=language)
     service.preset = preset
@@ -43,7 +47,10 @@ def test_recording_release_queues_only_compatible_final_text(language, preset, n
     service._live_preview = preview
     service.stop_recording()
     assert preview.finish.called == finalizes
-    assert service.transcribe_audio.called == (expected == 'full recording')
+    if expected == 'full recording':
+        service.transcribe_audio.assert_called_once_with([0.1, 0.2])
+    else:
+        service.transcribe_audio.assert_not_called()
     assert service.queue_transcription.call_args.args[0] == expected
     assert service.last_transcription == expected
     preview.close.assert_called_once()
