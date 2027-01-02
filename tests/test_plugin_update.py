@@ -403,6 +403,7 @@ def test_transcription_state_covers_test_path_and_clears(monkeypatch, tmp_path, 
     service._draft_generation = 0
     service.is_recording = True
     service.is_transcribing = False
+    service._live_preview = None
     service.test_mode = True
     audio = tmp_path / 'audio.wav'; audio.write_bytes(b'audio')
     service.test_audio_file = str(audio)
@@ -424,6 +425,7 @@ def test_transcription_state_clears_when_stream_close_raises():
     service.recording_lock = threading.Lock(); service._pending_lock = threading.RLock()
     service._draft_generation = 0
     service.is_recording = True; service.is_transcribing = False; service.test_mode = False
+    service._live_preview = None
     service.recording_stream = Mock()
     service.recording_stream.stop.side_effect = RuntimeError('audio error')
     with pytest.raises(RuntimeError):

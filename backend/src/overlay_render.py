@@ -42,18 +42,38 @@ def paint_text(ctx, layout, x, y, color=(0.96, 0.97, 0.98)):
 
 
 def draw_review(ctx, width, height, state, now=None):
-    """Draw at reference proportions; return whether the full text is visible."""
+    """Draw the transcript card; recording mode never grants review readiness."""
     now = time.time() if now is None else now
     scale = min(height / 800, width / (CARD_WIDTH + 32))
     ctx.save()
     # Measure at the actual render scale so truncation matches what is displayed.
     ctx.scale(scale, scale)
-    body = layout_text(ctx, state.get('text', ''))
+    mode = state.get('mode')
+    recording = mode in ('recording', 'finalizing')
+    live_card = recording or state.get('live_card')
+    if recording:
+        confirmed, partial = (' '.join(text.split()) for text in state['live_preview'])
+        prefix = confirmed + (' ' if confirmed and partial else '')
+        body = layout_text(ctx, prefix + partial)
+        attrs = Pango.AttrList()
+        muted = Pango.attr_foreground_new(46000, 49000, 54000)
+        muted.start_index = len(prefix.encode('utf-8'))
+        attrs.insert(muted)
+        body.set_attributes(attrs)
+    else:
+        body = layout_text(ctx, state.get('text', ''))
     truncated = body.get_line_count() > MAX_LINES
-    if truncated:
+    body_top = 0
+    if truncated and recording:
+        # Scroll by whole shaped lines, keeping Unicode and partial styling intact.
+        iterator = body.get_iter()
+        for _ in range(body.get_line_count() - MAX_LINES):
+            iterator.next_line()
+        body_top = iterator.get_line_yrange()[0] / Pango.SCALE
+    elif truncated:
         body.set_height(-MAX_LINES)
         body.set_ellipsize(Pango.EllipsizeMode.END)
-    body_height = body.get_pixel_size()[1]
+    body_height = body.get_pixel_size()[1] - body_top
     error = state.get('error', '')
     block_reason = state.get('send_block_reason', '')
     note = ('Open Decktation to review all' if truncated else
@@ -62,8 +82,13 @@ def draw_review(ctx, width, height, state, now=None):
         note = block_reason
     if error:
         note = 'Typing failed · Check game focus, then retry in Decktation'
-    note_layout = layout_text(ctx, note, 16) if note else None
+    note_layout = layout_text(ctx, note, 16) if note and not recording else None
+    if live_card and note_layout:
+        note_layout.set_height(-2)
+        note_layout.set_ellipsize(Pango.EllipsizeMode.END)
     note_height = note_layout.get_pixel_size()[1] + 14 if note_layout else 0
+    # Keep only the controls slot so the same transcript stays aligned when
+    # review replaces finalizing. Empty text still measures one line in Pango.
     card_height = 134 + body_height + note_height
     x = (width / scale - CARD_WIDTH) / 2
     y = height / scale - card_height - 48
@@ -74,11 +99,26 @@ def draw_review(ctx, width, height, state, now=None):
     ctx.set_source_rgba(1, 1, 1, 0.19)
     ctx.set_line_width(1)
     ctx.stroke()
-    header = 'Sending…' if state.get('sending') else 'Review transcription'
-    if state.get('mode') == 'countdown' and not state.get('sending'):
+    if recording:
+        header = 'Recording…' if mode == 'recording' else 'Finalizing…'
+    else:
+        header = 'Sending…' if state.get('sending') else 'Review transcription'
+    if mode == 'countdown' and not state.get('sending'):
         remaining = max(0, (state.get('deadline') or now) - now)
         header = f'{"Typing" if state.get("manual") else "Sending"} in {math.ceil(remaining)}s'
     paint_text(ctx, layout_text(ctx, header, 18, 340, True), 28, 23, (0.65, 0.82, 0.98))
+    if recording:
+        phase = state.get('working_phase')
+        for i in range(3):
+            alpha = 0.55 if phase is None else 0.55 + 0.15 * math.cos(phase * math.pi - i)
+            ctx.arc(550 + 10 * i, 34, 2.3, 0, math.tau)
+            ctx.set_source_rgba(0.65, 0.82, 0.98, alpha)
+            ctx.fill()
+        ctx.rectangle(28, 66, TEXT_WIDTH, body_height)
+        ctx.clip()
+        paint_text(ctx, body, 28, 66 - body_top)
+        ctx.restore()
+        return False
     destination = layout_text(ctx, state.get('destination', ''), 16, 170)
     destination.set_height(-1)
     destination.set_ellipsize(Pango.EllipsizeMode.END)

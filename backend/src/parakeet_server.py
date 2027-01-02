@@ -97,10 +97,12 @@ class ParakeetEngine:
         return self._session.run(pcm).text
 
 
-def make_server(engine, host, port, *, context_fields=False):
+def make_server(engine, host, port, *, context_fields=False, live_preview=False):
     if host != "127.0.0.1":
         raise ValueError("parakeet_server binds 127.0.0.1 only")
     engine_lock = threading.Lock()  # one native session; never run it on two threads
+
+    preview_slot = threading.Lock()
 
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -122,7 +124,78 @@ def make_server(engine, host, port, *, context_fields=False):
             else:
                 self._reply(404, {"error": "not found"})
 
+        preview = None
+        preview_language = None
+        preview_bytes = 0
+
+        def finish(self):
+            try:
+                if self.preview is not None:
+                    try:
+                        with engine_lock:
+                            self.preview.close()
+                    finally:
+                        preview_slot.release()
+            finally:
+                super().finish()
+
+        def _preview(self, final=False):
+            # Keep exactly one optional session. Its lifetime is the connection,
+            # including when the client vanishes or stops sending chunks.
+            self.connection.settimeout(15)
+            try:
+                language = self.headers.get("X-Language")
+                if not language or self.headers.get("Origin"):
+                    raise ValueError("not a resident preview client")
+                length = int(self.headers.get("Content-Length", "0"))
+                if final:
+                    if (length or self.preview is None or language != self.preview_language
+                            or int(self.headers.get("X-Audio-Bytes", "0")) != self.preview_bytes
+                            or self.preview_bytes < MIN_SAMPLES * 4):
+                        raise ValueError("incomplete preview session")
+                elif not 0 < length <= TARGET_RATE * 4 or length % 4:
+                    raise ValueError("invalid preview chunk size")
+                body = self.rfile.read(length)
+                if len(body) != length:
+                    raise ValueError("incomplete preview chunk")
+            except (OSError, ValueError):
+                self.close_connection = True
+                self._reply(400, {"error": "invalid preview audio"})
+                return
+            try:
+                if not engine_lock.acquire(blocking=False):
+                    raise RuntimeError("inference busy")
+                try:
+                    if self.preview is None:
+                        if not preview_slot.acquire(blocking=False):
+                            raise RuntimeError("preview busy")
+                        try:
+                            self.preview = engine.open_preview(language)
+                            self.preview_language = language
+                        except BaseException:
+                            preview_slot.release()
+                            raise
+                    if language != self.preview_language:
+                        raise ValueError("preview language changed")
+                    if final:
+                        self.close_connection = True
+                        result = {"text": self.preview.finish()}
+                        result["language"] = getattr(self.preview, "final_language", None)
+                    else:
+                        result = self.preview.push(body)
+                        self.preview_bytes += length
+                finally:
+                    engine_lock.release()
+            except Exception:
+                self.close_connection = True
+                self._reply(503, {"error": "preview unavailable"})
+                return
+            self._reply(200, result)
+
         def do_POST(self):
+            if live_preview and self.path in ("/preview", "/preview/finish"):
+                self._preview(final=self.path == "/preview/finish")
+                return
             if self.path != "/inference":
                 self._reply(404, {"error": "not found"})
                 return

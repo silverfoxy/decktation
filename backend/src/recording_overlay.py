@@ -16,9 +16,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("GdkX11", "3.0")
-gi.require_version("Pango", "1.0")
-gi.require_version("PangoCairo", "1.0")
-from gi.repository import Pango, PangoCairo, Gdk, GdkX11, GLib, Gtk  # noqa: E402
+from gi.repository import Gdk, GdkX11, GLib, Gtk  # noqa: E402
 
 STATE = Path(sys.argv[1])
 PARENT_PID = int(sys.argv[2])
@@ -95,6 +93,7 @@ class Indicator(Gtk.Window):
         if not Path(f"/proc/{PARENT_PID}").exists():
             Gtk.main_quit()
             return False
+        previous = self.state
         try:
             raw = STATE.read_text().strip()
             try:
@@ -126,7 +125,13 @@ class Indicator(Gtk.Window):
                 self.show_all()
                 self.get_window().set_opacity(1)
             print(f"state={mode}", flush=True)
-        if mode != "hidden":
+        if mode in {"compact", "transcribing"} and self.state.get("live_preview"):
+            if self.get_settings().get_property("gtk-enable-animations"):
+                # Reuse the state poll; cap animation-only redraws at 10 Hz.
+                self.state["working_phase"] = int((time.monotonic() - self.phase) * 10) / 10
+            if self.state != previous:
+                self.queue_draw()
+        elif mode != "hidden":
             self.queue_draw()
         return True
 
@@ -212,6 +217,10 @@ class Indicator(Gtk.Window):
             except OSError:
                 pass
             return False
+        if self.mode in {"compact", "transcribing"} and self.state.get("live_preview"):
+            mode = "recording" if self.mode == "compact" else "finalizing"
+            draw_review(ctx, width, height, {**self.state, "mode": mode})
+            return False  # Display only: never write a review acknowledgement.
         # Gamescope can scale this surface independently of the game resolution.
         # Use current allocation and proportional dimensions, including after docking.
         scale = min(height / REFERENCE_HEIGHT, width / (WIDTH + 32))
