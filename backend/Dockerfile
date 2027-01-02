@@ -33,7 +33,7 @@ RUN curl --fail --location --silent --show-error --retry 3 \
     && strip --strip-unneeded /tinyasr-lib.so
 
 # Match the SteamOS 3.7 image and GLIBC ceiling used by the pending compatibility PR #148.
-FROM ghcr.io/steamdeckhomebrew/holo-base:3.7.20@sha256:a0dd426efdb6add89648ce7c6fcd1a59ac0383da20146bff0f59ccaca3a902e2
+FROM ghcr.io/steamdeckhomebrew/holo-base:3.7.20@sha256:a0dd426efdb6add89648ce7c6fcd1a59ac0383da20146bff0f59ccaca3a902e2 AS toolchain
 
 ARG YDOTOOL_COMMIT=57ba7d0af525e82da2de0e275d169477f293b197
 ARG WHISPER_CPP_COMMIT=f24588a272ae8e23280d9c220536437164e6ed28
@@ -53,6 +53,7 @@ RUN if [ ! -f /usr/include/vulkan/vulkan.h ]; then \
     fi \
     && test -f /usr/include/vulkan/vulkan.h
 
+FROM toolchain AS sdl-builder
 # SDL 3.4.18, pinned for reproducible controller testing. No video/audio device
 # initialization is needed by the headless controller listener.
 RUN git init /sdl-src \
@@ -66,6 +67,7 @@ RUN git init /sdl-src \
         -DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF \
     && cmake --build /sdl-build -j2
 
+FROM sdl-builder AS runtime-base
 # Use ALSA (including the desktop PipeWire ALSA device), without starting
 # JACK clients whose callbacks can crash while Decky replaces the plugin.
 RUN git clone --depth 1 --branch v19.7.0 https://github.com/PortAudio/portaudio.git /portaudio-src \
@@ -127,6 +129,7 @@ RUN git init /xclip-src \
     && git -C /xclip-src fetch --depth 1 origin 9aa7090c3b8b437c6489edca32ae43d82e0c1281 \
     && git -C /xclip-src checkout --detach FETCH_HEAD
 
+FROM runtime-base AS engine-builder
 # Benchmark-only Vulkan build. One binary exercises both paths: its normal
 # mode uses Vulkan, while --no-gpu runs the same whisper.cpp revision/model on
 # CPU for an apples-to-apples comparison on the Deck. Shader generation has its
@@ -172,6 +175,8 @@ RUN git init /transcribe.cpp \
 # older-GLIBC builder; neither Rust nor the source tree ships in the ZIP.
 COPY --from=tinyasr-builder /tinyasr-lib.so /tinyasr-lib.so
 COPY --from=tinyasr-builder /tinyasr-src/LICENSE /tinyasr-src/LICENSE
+
+FROM engine-builder AS package
 COPY prepare_tinyasr_assets.py /tmp/decktation-prepare-tinyasr-assets.py
 RUN python3 /tmp/decktation-prepare-tinyasr-assets.py /tinyasr-assets
 

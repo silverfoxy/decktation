@@ -47,6 +47,8 @@ Configure the [opt-in testing catalog](TESTING_STORE.md) at `https://decktation.
 
 PR packages stay in Actions artifacts for 30 days. Their public URLs use the Worker, so Decky does not need a GitHub login. Expired builds require a new successful build. Stable ZIPs stay in GitHub Releases; Pages stores no plugin packages.
 
+Pushes to master and main and pull requests targeting those branches build automatically, subject to workflow path filters. For a feature branch without a PR, select the branch under **Actions → Build Decktation Plugin → Run workflow**. Integration tests can also be started manually.
+
 For manual testing, CI still uploads `decktation.zip` artifacts for builds. Open the run and use its summary download link. Direct Actions downloads require signing in and are subject to artifact retention. Old public `/branches/…/Decktation.zip` URLs are retired.
 
 ## Install a local development build
