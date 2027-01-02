@@ -12,8 +12,10 @@ RGBA GTK 3 window, and gives that window an empty input region. The window never
 requests focus. A 368 × 80 pixel pill is drawn near the bottom center of the
 transparent full-display surface. Nine bars animate at 20 frames per second.
 
-With TinyASR selected, a live transcript can appear above the pill while
-push-to-talk is held. Confirmed words are brighter than the provisional text,
+With TinyASR selected, a live transcript can replace the pill with a recording
+card while push-to-talk is held. The card wraps up to six lines and keeps the
+newest lines visible as you speak. It has no review or send controls.
+Confirmed words are brighter than the provisional text,
 which can change. Auto language uses about two seconds of audio before opening
 the live session. If preview is unavailable, recording continues with the
 normal pill. On release, the preview disappears and the normal file

@@ -10,15 +10,13 @@ import time
 from pathlib import Path
 
 import cairo
-from overlay_render import draw_recording, draw_review, draw_result, layout_text, paint_text, rounded
+from overlay_render import draw_recording, draw_review, draw_result
 import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("GdkX11", "3.0")
-gi.require_version("Pango", "1.0")
-gi.require_version("PangoCairo", "1.0")
-from gi.repository import Pango, PangoCairo, Gdk, GdkX11, GLib, Gtk  # noqa: E402
+from gi.repository import Gdk, GdkX11, GLib, Gtk  # noqa: E402
 
 STATE = Path(sys.argv[1])
 PARENT_PID = int(sys.argv[2])
@@ -189,33 +187,6 @@ class Indicator(Gtk.Window):
             self.focus_library.XCloseDisplay(self.focus_connection)
             self.focus_connection = None
 
-    @staticmethod
-    def draw_live_preview(ctx, width, height, confirmed, partial):
-        # Show the newest words rather than clipping the updating end. The
-        # provisional text is muted; this never uses the review/send card.
-        confirmed = " ".join(confirmed.split())
-        partial = " ".join(partial.split())
-        prefix = confirmed + (" " if confirmed and partial else "")
-        scale = min(height / REFERENCE_HEIGHT, width / 640)
-        ctx.save()
-        ctx.translate((width - 608 * scale) / 2,
-                      height - (HEIGHT + BOTTOM_MARGIN + 64) * scale)
-        ctx.scale(scale, scale)
-        rounded(ctx, 0, 0, 608, 52, 20)
-        ctx.set_source_rgba(0.12, 0.13, 0.16, 0.94)
-        ctx.fill()
-        text = layout_text(ctx, prefix + partial, 23, 568)
-        text.set_height(-1)
-        text.set_ellipsize(Pango.EllipsizeMode.START)
-        attrs = Pango.AttrList()
-        muted = Pango.attr_foreground_new(46000, 49000, 54000)
-        muted.start_index = len(prefix.encode("utf-8"))
-        attrs.insert(muted)
-        text.set_attributes(attrs)
-        _, text_height = text.get_pixel_size()
-        paint_text(ctx, text, 20, (52 - text_height) / 2)
-        ctx.restore()
-
     def draw_indicator(self, _widget, ctx):
         ctx.set_operator(cairo.OPERATOR_SOURCE)
         ctx.set_source_rgba(0, 0, 0, 0)
@@ -239,12 +210,12 @@ class Indicator(Gtk.Window):
             except OSError:
                 pass
             return False
+        if self.mode == "compact" and self.state.get("live_preview"):
+            draw_review(ctx, width, height, {**self.state, "mode": "recording"})
+            return False  # Display only: never write a review acknowledgement.
         # Gamescope can scale this surface independently of the game resolution.
         # Use current allocation and proportional dimensions, including after docking.
         scale = min(height / REFERENCE_HEIGHT, width / (WIDTH + 32))
-        if self.mode == "compact" and self.state.get("live_preview"):
-            confirmed, partial = self.state["live_preview"]
-            self.draw_live_preview(ctx, width, height, confirmed, partial)
         ctx.translate((width - WIDTH * scale) / 2,
                       height - (HEIGHT + BOTTOM_MARGIN) * scale)
         ctx.scale(2 * scale, 2 * scale)

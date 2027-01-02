@@ -42,18 +42,36 @@ def paint_text(ctx, layout, x, y, color=(0.96, 0.97, 0.98)):
 
 
 def draw_review(ctx, width, height, state, now=None):
-    """Draw at reference proportions; return whether the full text is visible."""
+    """Draw the transcript card; recording mode never grants review readiness."""
     now = time.time() if now is None else now
     scale = min(height / 800, width / (CARD_WIDTH + 32))
     ctx.save()
     # Measure at the actual render scale so truncation matches what is displayed.
     ctx.scale(scale, scale)
-    body = layout_text(ctx, state.get('text', ''))
+    recording = state.get('mode') == 'recording'
+    if recording:
+        confirmed, partial = (' '.join(text.split()) for text in state['live_preview'])
+        prefix = confirmed + (' ' if confirmed and partial else '')
+        body = layout_text(ctx, prefix + partial)
+        attrs = Pango.AttrList()
+        muted = Pango.attr_foreground_new(46000, 49000, 54000)
+        muted.start_index = len(prefix.encode('utf-8'))
+        attrs.insert(muted)
+        body.set_attributes(attrs)
+    else:
+        body = layout_text(ctx, state.get('text', ''))
     truncated = body.get_line_count() > MAX_LINES
-    if truncated:
+    body_top = 0
+    if truncated and recording:
+        # Scroll by whole shaped lines, keeping Unicode and partial styling intact.
+        iterator = body.get_iter()
+        for _ in range(body.get_line_count() - MAX_LINES):
+            iterator.next_line()
+        body_top = iterator.get_line_yrange()[0] / Pango.SCALE
+    elif truncated:
         body.set_height(-MAX_LINES)
         body.set_ellipsize(Pango.EllipsizeMode.END)
-    body_height = body.get_pixel_size()[1]
+    body_height = body.get_pixel_size()[1] - body_top
     error = state.get('error', '')
     block_reason = state.get('send_block_reason', '')
     note = ('Open Decktation to review all' if truncated else
@@ -62,9 +80,9 @@ def draw_review(ctx, width, height, state, now=None):
         note = block_reason
     if error:
         note = 'Typing failed · Check game focus, then retry in Decktation'
-    note_layout = layout_text(ctx, note, 16) if note else None
+    note_layout = layout_text(ctx, note, 16) if note and not recording else None
     note_height = note_layout.get_pixel_size()[1] + 14 if note_layout else 0
-    card_height = 134 + body_height + note_height
+    card_height = (94 if recording else 134) + body_height + note_height
     x = (width / scale - CARD_WIDTH) / 2
     y = height / scale - card_height - 48
     ctx.translate(x, y)
@@ -74,6 +92,16 @@ def draw_review(ctx, width, height, state, now=None):
     ctx.set_source_rgba(1, 1, 1, 0.19)
     ctx.set_line_width(1)
     ctx.stroke()
+    if recording:
+        ctx.arc(33, 34, 5, 0, math.tau)
+        ctx.set_source_rgb(0.98, 0.35, 0.45)
+        ctx.fill()
+        paint_text(ctx, layout_text(ctx, 'Recording…', 18, 340, True), 47, 23)
+        ctx.rectangle(28, 66, TEXT_WIDTH, body_height)
+        ctx.clip()
+        paint_text(ctx, body, 28, 66 - body_top)
+        ctx.restore()
+        return False
     header = 'Sending…' if state.get('sending') else 'Review transcription'
     if state.get('mode') == 'countdown' and not state.get('sending'):
         remaining = max(0, (state.get('deadline') or now) - now)
